@@ -94,9 +94,10 @@ The glow **persists** even if the user unchecks the row — that's the visual co
 
 ### AiAssistant — wand button + popover
 
-Magic-wand icon (`AutoFixHigh`) in the nav, between search bar and settings. Click opens a 380-px-wide popover anchored to the bottom-right of the button. Chat panel inside: header (title + refresh icon), scrolling message list with chat bubbles (coral for user, paper for assistant), composer with Enter-to-send.
+Magic-wand icon in the nav. Opens a 420-px panel under the button; the enlarge button turns the same conversation into an 860-px window. User messages sit in a neutral bubble, answers are plain text on the panel, and tool results are cards.
 
-While streaming: assistant message has a blinking caret (`augur-caret` keyframe). Send button swaps to a Stop button.
+- **Cards never act on their own.** Close, stash, group and save are buttons, nothing is preselected in the clean-up list, and closing or grouping can be undone.
+- **Cold load.** The conversation is blurred behind the brand mark, whose 48 rays light up as the model loads. The Prompt API reports no progress, so it is an estimate from this machine's earlier loads and stops short of 100% until the model answers. The composer stays usable.
 
 See [`AiAssistant.tsx`](../src/dashboard/components/AiAssistant.tsx).
 

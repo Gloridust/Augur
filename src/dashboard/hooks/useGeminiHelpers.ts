@@ -15,7 +15,7 @@ import { useCallback, useEffect, useState } from 'react';
 const PREF_KEY = 'augur:useGeminiHelpers';
 const PREF_EVENT = 'augur:gemini-helpers-changed';
 
-// `window.LanguageModel` is already typed in useGeminiChat.ts. We use a
+// `window.LanguageModel` is already typed in assistant/nano.ts. We use a
 // duck-typed accessor here so we don't redeclare the global (which would
 // trigger TS "Subsequent property declarations must have the same type").
 interface LMSessionLike {

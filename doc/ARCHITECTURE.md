@@ -111,7 +111,7 @@ Some surfaces in the dashboard need to share state across multiple newtab pages 
 3. Each tab subscribes to `chrome.storage.onChanged` and updates local state on changes from other tabs.
 4. Mutations always write to storage (which fires the change event back to all tabs, including the originator — fine, dedupe via key equality).
 
-Example: [`useGeminiChat.ts`](../src/dashboard/hooks/useGeminiChat.ts) — Augur AI chat history is shared. Two open dashboard tabs see the same conversation, and the streaming text appears in both as the writing tab flushes chunks every 250 ms.
+Example: [`useAssistant.ts`](../src/dashboard/assistant/useAssistant.ts) — Augur AI chat history is shared. Two open dashboard tabs see the same conversation, and the streaming text appears in both as the writing tab flushes chunks every 250 ms.
 
 ### Background dashboards do no work
 
@@ -184,8 +184,8 @@ src/
     ├── hooks/
     │   ├── useTabs · usePins · useSmartPinSort · useUserName
     │   ├── useDataSummary · useSearchEngine
-    │   ├── useRecentSearches · useSearchSuggestions
-    │   └── useGeminiChat            # Prompt API + cross-tab storage sync
+    │   └── useRecentSearches · useSearchSuggestions
+    ├── assistant/                   # Augur AI: model loading, tool router, tools, cards
     └── i18n/{index.ts, en.json, zh.json}
 public/
 ├── _locales/{en,zh_CN}/messages.json # MV3 manifest-level i18n

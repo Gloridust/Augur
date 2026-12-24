@@ -41,6 +41,12 @@ import {
 import { useTabs } from '../hooks/useTabs';
 import { toast } from './Toaster';
 
+// Saved from somewhere else on the page (the assistant).
+const CHANGED = 'augur:workspaces-changed';
+export function notifyWorkspacesChanged(): void {
+  window.dispatchEvent(new Event(CHANGED));
+}
+
 function favicon(t: WorkspaceTab): string {
   if (t.favIconUrl) return t.favIconUrl;
   try {
@@ -50,7 +56,7 @@ function favicon(t: WorkspaceTab): string {
   }
 }
 
-function tabsFromCurrent(tabs: chrome.tabs.Tab[]): WorkspaceTab[] {
+export function tabsFromCurrent(tabs: chrome.tabs.Tab[]): WorkspaceTab[] {
   return tabs
     .filter((t) => !!t.url && !t.url.startsWith('chrome://') && !t.url.startsWith('chrome-extension://'))
     .map((t) => ({
@@ -195,6 +201,9 @@ export function WorkspacesSection() {
 
   useEffect(() => {
     void refresh();
+    const onChanged = () => void refresh();
+    window.addEventListener(CHANGED, onChanged);
+    return () => window.removeEventListener(CHANGED, onChanged);
   }, [refresh]);
 
   const candidate = tabsFromCurrent(tabs);

@@ -43,18 +43,25 @@ So Augur sees: every regular http(s) tab you open. It doesn't see: settings page
 
 ## 3. What leaves the browser
 
-**Exactly one outbound request type, by Augur's own code:** favicon URLs.
+**Without a click from you, two request types leave the browser:** favicon URLs, and what you type in the search box, which goes to Google's suggestion service (`suggestqueries.google.com`) for completions. **Only when you click "Summarize from Wikipedia"** in Augur AI does a third: see below.
 
 When a tab in the wall (or a suggestion / pin) doesn't expose `tab.favIconUrl`, Augur falls back to `https://www.google.com/s2/favicons?sz=64&domain=<hostname>` to render an icon. The browser issues a GET to Google's favicon service with just the hostname.
 
-This is the **only** outbound traffic from Augur's own code. To kill it: remove the fallback in [`TabWall.tsx`](../src/dashboard/components/TabWall.tsx) and [`Suggestions.tsx`](../src/dashboard/components/Suggestions.tsx). The dashboard then renders generic `LanguageIcon` placeholders for tabs without a native favicon.
+To kill the favicon requests: remove the fallback in [`TabWall.tsx`](../src/dashboard/components/TabWall.tsx) and [`Suggestions.tsx`](../src/dashboard/components/Suggestions.tsx). The dashboard then renders generic `LanguageIcon` placeholders for tabs without a native favicon.
 
 ### A second exception: Chrome's built-in Gemini Nano
 
 When the user opens **Augur AI** (the wand button in the nav) and sends their first prompt:
 
-- Chrome may download the Gemini Nano model (~2-3 GB, one time, by Chrome — not by Augur).
+- Chrome may download the Gemini Nano model (~4 GB, one time, by Chrome — not by Augur).
 - All subsequent prompts and responses run **on-device** via the [Prompt API](https://developer.chrome.com/docs/ai/prompt-api). No prompt or response leaves the browser.
+
+**Looking things up.** When a question needs the web, the assistant shows a card and does nothing until you click:
+
+- *Search* opens your search engine in a new tab with the words on the card.
+- *Summarize from Wikipedia* sends the search terms to Wikipedia's public API, then the on-device model summarizes the articles. Wikipedia sees the terms and your IP address, as with any visit. No host permission is involved: that API allows reads from any page.
+
+**Acting on tabs.** The model only picks which tool fits a request. Finding tabs and pages, listing old tabs, grouping and saving are done by Augur's own code on this computer, and nothing is closed, grouped or saved until you click on the card.
 
 The Prompt API is exposed as `window.LanguageModel`. Augur calls `LanguageModel.create()` and `session.promptStreaming()` — both of which route to Chrome's own on-device runtime. Augur does not (and cannot) route prompts to any cloud service.
 
@@ -95,7 +102,7 @@ Also set: a stable `key` field (RSA-2048 public key) in the manifest. It pins th
 Augur AI is built on Chrome's built-in Gemini Nano (Prompt API), not on Augur's own infrastructure. Privacy properties:
 
 - **Model runs on-device.** Prompts never leave Chrome.
-- **Model is downloaded by Chrome, not Augur.** First-use triggers a ~2-3 GB download from Google's servers (the same way Chrome's Translation API downloads language packs). After that, fully offline.
+- **Model is downloaded by Chrome, not Augur.** First use triggers a ~4 GB download from Google's servers (the same way Chrome's Translation API downloads language packs). After that, fully offline.
 - **Chat history is local.** Stored in `chrome.storage.session` (browser-session lifetime). Auto-cleared after 30 minutes of inactivity, or via the manual refresh button in the panel header.
 - **Cross-tab sync is local.** Multiple dashboard tabs share the conversation via `chrome.storage.session.onChanged`, no network involved.
 

@@ -19,6 +19,28 @@ chrome.tabs.query = (q: Record<string, unknown>, cb?: (t: unknown[]) => void) =>
   return p;
 };
 chrome.storage.onChanged = new ChromeEvent();
+const sessionSet = chrome.storage.session.set;
+chrome.storage.session.set = async (values: Record<string, unknown>) => {
+  await sessionSet(values);
+  const changes = Object.fromEntries(Object.entries(values).map(([k, newValue]) => [k, { newValue }]));
+  for (const l of chrome.storage.onChanged.listeners) l(changes, 'session');
+};
+let nextGroup = 1;
+chrome.tabs.group = async ({ tabIds }: { tabIds: number[] }) => {
+  const groupId = nextGroup++;
+  for (const id of tabIds) await chrome.tabs.update(id, { groupId });
+  return groupId;
+};
+chrome.tabs.ungroup = async (ids: number[]) => {
+  for (const id of ids) await chrome.tabs.update(id, { groupId: -1 });
+};
+chrome.tabGroups.update = async () => undefined;
+// In a Chrome that has Gemini Nano the harness uses the real one; elsewhere
+// (or with ?stub) a scripted stand-in with a slow first load.
+const nano = await window.LanguageModel?.availability().catch(() => 'unavailable');
+if (!nano || nano === 'unavailable' || /stub|slow/.test(location.search)) {
+  window.LanguageModel = (await import('./fake-nano')).fakeNano(location.search.includes('slow') ? 16_000 : 4_000);
+}
 chrome.history.search = async () => [
   { url: 'https://github.com/TanStack/table', title: 'TanStack/table: Headless UI for building tables', visitCount: 12, lastVisitTime: Date.now() - 2 * 3.6e6 },
   { url: 'https://www.zhihu.com/question/1', title: '如何系统地学习前端性能优化？ - 知乎', visitCount: 3, lastVisitTime: Date.now() - 30 * 3.6e6 },

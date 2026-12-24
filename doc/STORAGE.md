@@ -125,9 +125,9 @@ In-memory across the browser session, shared across all extension contexts (SW, 
 | `tabRuntimeState` | `Record<number, TabRuntimeState>` — per-tab cache of url, openedAt, focusMs, focusCount, navigationCount, etc. | [`background/state.ts`](../src/background/state.ts) | All cleanup-feature builders, focus accounting |
 | `focusedTabId` | `number \| undefined` — currently focused tab | [`background/state.ts`](../src/background/state.ts) | Cleanup model, focus segment tracking |
 | `idleState` | `chrome.idle.IdleState` — `'active' \| 'idle' \| 'locked'` | [`background/state.ts`](../src/background/state.ts) | `isIdle` cleanup feature; suppresses focus accounting while idle |
-| `augur:ai:messages` | `ChatMessage[]` — Augur AI chat history | [`useGeminiChat.ts`](../src/dashboard/hooks/useGeminiChat.ts) | All open dashboard tabs subscribe — cross-tab chat sync |
-| `augur:ai:lastActivity` | Number — ms timestamp; drives the 30-min idle clear | [`useGeminiChat.ts`](../src/dashboard/hooks/useGeminiChat.ts) | Each tab schedules its own cleanup setTimeout based on this |
-| `augur:ai:stopSignal` | Number — ms timestamp; cross-tab "abort the current stream" signal | [`useGeminiChat.ts`](../src/dashboard/hooks/useGeminiChat.ts) | Owning tab listens and aborts its `AbortController` |
+| `augur:ai:messages` | `ChatMessage[]` — Augur AI chat history, including its cards | [`useAssistant.ts`](../src/dashboard/assistant/useAssistant.ts) | All open dashboard tabs subscribe — cross-tab chat sync |
+| `augur:ai:lastActivity` | Number — ms timestamp; drives the 30-min idle clear | [`useAssistant.ts`](../src/dashboard/assistant/useAssistant.ts) | Each tab schedules its own cleanup setTimeout based on this |
+| `augur:ai:stopSignal` | Number — ms timestamp; cross-tab "abort the current stream" signal | [`useAssistant.ts`](../src/dashboard/assistant/useAssistant.ts) | Owning tab listens and aborts its `AbortController` |
 
 ### Why session, not local
 

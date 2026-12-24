@@ -241,7 +241,7 @@ Augur replaces Chrome's new-tab page with a learning dashboard that watches how 
 
 Privacy
 ─────────
-Augur is 100% on-device. Every event, model weight, and saved item lives in your browser's IndexedDB. There is no cloud sync, no telemetry, no analytics. The only outbound HTTP request the extension makes is to fetch favicons from Google's public favicon endpoint for sites you've already visited.
+Augur is 100% on-device. Every event, model weight, and saved item lives in your browser's IndexedDB. There is no cloud sync, no telemetry, no analytics. The extension makes only these requests: favicons from Google's public favicon endpoint, search suggestions from Google while you type in the search box, and, only when you click for it, a Wikipedia lookup.
 
 Optional: Chrome's built-in Gemini Nano (on-device, no network) can be enabled in Settings for workspace name suggestions. Predictions and rankings are never AI-generated — they stay 100% deterministic and local.
 
