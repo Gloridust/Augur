@@ -6,7 +6,13 @@ import { vi } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { createChromeMock, type MockTab } from './chrome-mock';
 
+// The old world saves its tab state on a 1 s timer, through the global
+// `chrome` — which by then is the next world's. Under load that landed in the
+// middle of the next test, so finish it first.
+let leaveWorld: (() => Promise<void>) | null = null;
+
 export async function freshWorld(opts: { tabs?: MockTab[] } = {}) {
+  await leaveWorld?.();
   const mock = createChromeMock();
   for (const t of opts.tabs ?? []) mock.tabs.set(t.id, { ...t });
   (globalThis as { chrome?: unknown }).chrome = mock.chrome;
@@ -23,6 +29,10 @@ export async function freshWorld(opts: { tabs?: MockTab[] } = {}) {
   const state = await import('../src/background/state');
   await import('../src/background/index');
   const c = mock.chrome;
+  leaveWorld = async () => {
+    await queue.whenIdle();
+    await state.flushState();
+  };
 
   const settle = async () => {
     await queue.whenIdle();
