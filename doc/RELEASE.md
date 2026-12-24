@@ -358,7 +358,7 @@ CWS 对每一个非默认权限都要求一段说明。**Chrome 商店表单只�
 The CWS listing accepts up to 5 screenshots. Recommended set · CWS 商店页面最多 5 张截图，推荐：
 
 1. **Hero shot** — dashboard with greeting, today recap, suggestions, open tabs visible · 主视图：问候、今日统计、智能推荐、打开的标签
-2. **Smart cleanup** — InlineCleanupCard with 3 candidates + tooltip on the ✕ ("Keep") · 智能清理：清理建议卡片 + ✕ 的「保留」tooltip
+2. **Smart cleanup** — cleanup suggestions with 3 candidates, each with Keep, Stash and Close · 智能清理：3 条清理建议，每条都有「保留 / 暂存 / 关闭」
 3. **OracleHint** — Dynamic-Island capsule with 3 candidates (use a real screenshot, not a mock) · 灵动岛：3 候选的胶囊（**用真实截图，不要 mock**）
 4. **Workspaces** — Save-workspace dialog or the workspace section · 工作区：保存对话框或工作区列表
 5. **Settings → Data & Privacy** — showing local-only stats card and the export buttons · 设置→数据与隐私：突出"本地数据"和导出按钮

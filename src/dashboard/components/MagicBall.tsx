@@ -85,6 +85,8 @@ export function MagicBall({
       if (raf === 0) raf = requestAnimationFrame(tick);
     };
 
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
     // Cursor follow — cursor right ⇒ ball rotates so its right side comes
     // toward the viewer (rotateY negative in CSS); cursor down ⇒ ball tilts
     // down with top forward (rotateX negative).

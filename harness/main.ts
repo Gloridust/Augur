@@ -10,7 +10,15 @@ const { chrome, tabs } = createChromeMock();
 const rpcCounts: Record<string, number> = {};
 chrome.runtime.sendMessage = (msg: { kind: string }, cb?: (r: unknown) => void) => {
   rpcCounts[msg.kind] = (rpcCounts[msg.kind] ?? 0) + 1;
-  for (const l of chrome.runtime.onMessage.listeners) l(msg, {}, (r: unknown) => cb?.(r));
+  // ?cleanup: the seeded model never learns to flag tabs; make it flag the
+  // five idlest so the cleanup card and the list's marks can be looked at.
+  const reply = (r: { data?: Array<{ score: number; features: { timeSinceFocusMs: number } }> }) => {
+    if (msg.kind.startsWith('recommend.cleanup') && location.search.includes('cleanup')) {
+      return void sweep().then((data) => cb?.({ ok: true, kind: msg.kind, data }));
+    }
+    cb?.(r);
+  };
+  for (const l of chrome.runtime.onMessage.listeners) l(msg, {}, reply);
 };
 const query = chrome.tabs.query;
 chrome.tabs.query = (q: Record<string, unknown>, cb?: (t: unknown[]) => void) => {
@@ -29,6 +37,23 @@ const tabsRemove = chrome.tabs.remove;
 chrome.tabs.remove = async (ids: number | number[]) => {
   await tabsRemove(ids);
   for (const id of [ids].flat()) for (const l of chrome.tabs.onRemoved.listeners) l(id, { windowId: 1, isWindowClosing: false });
+};
+async function sweep() {
+  const { cleanupSweep } = await import('../src/ml/cleanup');
+  const { candidates } = await cleanupSweep(await query({}));
+  return candidates.slice(0, 5).map((c) => ({ ...c, score: 0.8 }));
+}
+let nextId = 5000;
+chrome.tabs.create = async (t: { url?: string; windowId?: number }) => {
+  const tab = { windowId: 1, title: t.url, active: false, lastAccessed: Date.now(), ...t, id: nextId++ };
+  tabs.set(tab.id, tab as never);
+  for (const l of chrome.tabs.onCreated.listeners) l(tab);
+  return tab;
+};
+chrome.windows.create = async ({ url }: { url: string }) => {
+  const id = nextId++;
+  await chrome.tabs.create({ url, windowId: id });
+  return { id };
 };
 let nextGroup = 1;
 chrome.tabs.group = async ({ tabIds }: { tabIds: number[] }) => {
