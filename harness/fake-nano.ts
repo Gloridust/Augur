@@ -6,6 +6,7 @@ import type { LMPromptOptions, LMSession } from '../src/dashboard/assistant/nano
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const ROUTES: Array<[RegExp, string, (t: string) => string]> = [
+  [/访问最多|花了|多久|看了什么|visit most|how long/i, 'browsing_stats', () => ''],
   [/清理|没用|clear|clean/i, 'clean_tabs', () => ''],
   [/分组|group/i, 'group_tabs', () => ''],
   [/考考|quiz/i, 'quiz', (t) => t.replace(/考考我|quiz me on/i, '').trim()],
@@ -23,6 +24,14 @@ function answer(input: string, constraint?: { properties?: Record<string, unknow
     const hit = ROUTES.find(([re]) => re.test(text));
     return JSON.stringify(hit ? { tool: hit[1], query: hit[2](text) } : { tool: 'chat', query: '' });
   }
+  if (props?.next) return JSON.stringify({ next: 'answer', query: '' });
+  if (props?.period) {
+    const text = input.split('\n').pop()!;
+    const period = /这个月|this month/i.test(text) ? 'this_month' : /昨天|yesterday/i.test(text) ? 'yesterday' : 'any';
+    return JSON.stringify({ period, n: 0, from: '', to: '', site: '', show: /几点/.test(text) ? 'hours' : 'most_visited' });
+  }
+  if (props?.sites) return JSON.stringify({ sites: [] });
+  if (input.includes('\nRESULT:\n')) return `（假模型）${input.split('\nRESULT:\n')[1].split('\n')[0]}`;
   if (props?.wrong) {
     const n = /another/i.test(input) ? 1 + Math.floor(Math.random() * 2) : 0;
     return JSON.stringify(

@@ -22,6 +22,18 @@ export interface QuizQuestion {
   picked?: number;
 }
 
+export interface StatsCard {
+  kind: 'stats';
+  show: 'most_visited' | 'most_time' | 'hours' | 'days' | 'total' | 'compare';
+  start: number;
+  end: number;
+  only?: string[]; // the sites it is limited to
+  focusMs: number;
+  visits: number;
+  sites: number;
+  rows: Array<{ label: string; focusMs: number; visits: number }>;
+}
+
 export type Card =
   | { kind: 'pages'; source: 'tabs' | 'history'; items: PageHit[] }
   | { kind: 'search'; query: string; wiki?: 'loading' | 'done' | 'none' }
@@ -29,7 +41,7 @@ export type Card =
   | { kind: 'groups'; groups: Array<{ topic: Topic; tabs: TabRow[] }>; result?: { groupIds: number[]; tabIds: number[]; undone?: boolean } }
   | { kind: 'saveWorkspace'; name: string; count: number; saved?: boolean }
   | { kind: 'workspaces'; items: Array<{ id: number; name: string; count: number; domains: string[] }> }
-  | { kind: 'recap'; tabs: number; sites: number; focusMinutes: number; top?: { domain: string; minutes: number }; hour?: number }
+  | StatsCard
   | { kind: 'quiz'; topic: string; questions: QuizQuestion[] }
   | { kind: 'choices'; options: string[]; picked?: string }
   | { kind: 'sources'; items: Array<{ title: string; url: string }> };

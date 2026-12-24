@@ -18,7 +18,7 @@ import { logError } from '../shared/errorlog';
 import type { TabEvent } from '../shared/types';
 import { trainEmbeddingBatch } from '../ml/embedding-train';
 import { bootstrapFromHistory } from '../ml/history-bootstrap';
-import { buildInsights, buildTodayRecap } from '../ml/insights';
+import { browsingStats, buildInsights, buildTodayRecap } from '../ml/insights';
 import {
   invalidateForestCache,
   mlpStatus,
@@ -328,6 +328,10 @@ async function handle(req: RpcRequest): Promise<RpcResponse> {
       case 'insights.today': {
         const data = await buildTodayRecap();
         return { ok: true, kind: 'insights.today', data };
+      }
+      case 'insights.period': {
+        const data = await browsingStats(req.start, req.end, req.domains);
+        return { ok: true, kind: 'insights.period', data };
       }
       case 'pins.rerank': {
         const ctx = await buildContext();

@@ -7,6 +7,7 @@ import type {
   RecommendFeatures,
   StashedTab,
   TabEvent,
+  BrowsingStats,
   TodayRecap,
   Workspace,
   WorkspaceTab,
@@ -75,6 +76,7 @@ export type RpcRequest =
   | { kind: 'workspace.delete'; id: number }
   | { kind: 'workspace.restore'; id: number; mode: 'newWindow' | 'currentWindow' }
   | { kind: 'insights.today' }
+  | { kind: 'insights.period'; start: number; end: number; domains?: string[] }
   | { kind: 'pins.rerank'; pins: PinRerankInput[] }
   | { kind: 'closeTabs'; tabIds: number[] }
   | { kind: 'openUrl'; url: string };
@@ -146,6 +148,7 @@ export type RpcResponse =
   | { ok: true; kind: 'workspace.list'; data: Workspace[] }
   | { ok: true; kind: 'workspace.save'; data: number }
   | { ok: true; kind: 'insights.today'; data: TodayRecap }
+  | { ok: true; kind: 'insights.period'; data: BrowsingStats }
   | { ok: true; kind: 'pins.rerank'; data: PinRerankRow[] }
   | {
       ok: true;

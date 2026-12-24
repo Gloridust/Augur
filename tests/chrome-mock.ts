@@ -150,7 +150,7 @@ export function createChromeMock() {
       },
       onClicked: new ChromeEvent(),
     },
-    history: { search: async () => [] },
+    history: { search: async () => [], getVisits: async () => [] },
     topSites: { get: async () => [] },
     sessions: { getRecentlyClosed: async () => [] },
   };

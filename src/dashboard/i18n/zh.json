@@ -209,12 +209,12 @@
     "quick": {
       "clean": "清理旧标签",
       "group": "按主题分组标签",
-      "recap": "今天的浏览小结",
+      "recap": "今天看了什么",
       "save": "把标签存成工作区"
     },
     "example": {
+      "stats": "我这个月访问最多的网站是哪个？",
       "find": "昨天看过的那个 GitHub 页面在哪？",
-      "search": "上网查一下明天的天气",
       "quiz": "考考我世界地理"
     },
     "doing": {
@@ -227,9 +227,10 @@
       "group_tabs": "正在给标签分类…",
       "save_workspace": "正在收集标签页…",
       "open_workspace": "正在找工作区…",
-      "recap": "正在统计今天…",
       "quiz": "正在出题…",
-      "choices": "正在想选项…"
+      "choices": "正在想选项…",
+      "browsing_stats": "正在统计…",
+      "answer": "正在组织回答…"
     },
     "topics": {
       "work": "工作",
@@ -244,36 +245,9 @@
       "other": "其他"
     },
     "tools": {
-      "noTabs": "现在没有可以保存的标签页。",
-      "saveWorkspace": "给它起个名字，就能存起来：",
-      "noWorkspaces": "还没有保存过工作区。",
-      "workspaces_one": "找到 {{count}} 个工作区：",
-      "workspaces_other": "找到 {{count}} 个工作区：",
-      "tab": "这个标签页正开着：",
-      "tabs": "有 {{count}} 个相关的标签页开着：",
-      "allTabs_one": "现在开着 {{count}} 个标签页。",
-      "allTabs_other": "现在开着 {{count}} 个标签页，最近用过的在前面：",
-      "notOpenButVisited": "现在没有开着，不过历史记录里有：",
-      "page": "应该是这个：",
-      "pages": "最像的有这 {{count}} 个：",
-      "nothingFound": "标签页和历史记录里都没找到「{{query}}」。要上网搜吗？",
-      "webSearch": "这个要上网查：",
       "duplicate": "重复打开的页面",
       "idle": "{{ago}}没看了",
-      "ago": "{{ago}}前",
-      "nothingToClean_one": "很干净，{{count}} 个标签页都没有清理的必要。",
-      "nothingToClean_other": "很干净，{{count}} 个标签页都没有清理的必要。",
-      "clean_one": "{{total}} 个标签页里，有 {{count}} 个可能用不上了。勾选你想关的：",
-      "clean_other": "{{total}} 个标签页里，有 {{count}} 个可能用不上了。勾选你想关的：",
-      "tooFewToGroup": "还没分组的标签页太少，不用整理。",
-      "noGroups": "这些标签页的主题都不太一样，凑不成组。",
-      "groups_one": "可以分成 {{count}} 组：",
-      "groups_other": "可以分成 {{count}} 组：",
-      "recap": "今天到现在：",
-      "recapEmpty": "今天还没有浏览记录。",
-      "quiz": "来，看看你会几题：",
-      "quizFailed": "没出成题，换个主题试试。",
-      "choices": "挑一个吧："
+      "ago": "{{ago}}前"
     },
     "card": {
       "search": "用 {{engine}} 搜索",
@@ -304,17 +278,29 @@
       "tabs_one": "{{count}} 个标签",
       "tabs_other": "{{count}} 个标签",
       "open": "打开",
-      "focus": "专注时间",
-      "sites": "访问网站",
-      "opened": "打开标签",
-      "top": "看得最久",
-      "busiest": "最忙的时段",
+      "focus": "浏览",
+      "sites": "个网站",
       "next": "下一题",
       "writing": "正在出下一题…",
       "moreQuiz": "再来一组",
       "score": "答对 {{score}} / {{total}}",
       "mayErr": "题目由本地模型生成，可能有错",
-      "picked": "我选「{{option}}」，说说看"
+      "picked": "我选「{{option}}」，说说看",
+      "pages": "个网页",
+      "pageCount_one": "{{count}} 页",
+      "pageCount_other": "{{count}} 页"
+    },
+    "tool": {
+      "find_tab": "查找标签页",
+      "find_page": "翻历史记录",
+      "web_search": "准备搜索",
+      "clean_tabs": "检查标签页",
+      "group_tabs": "给标签分类",
+      "save_workspace": "收集标签页",
+      "open_workspace": "查找工作区",
+      "browsing_stats": "查询浏览数据",
+      "quiz": "出题",
+      "choices": "列选项"
     }
   },
   "actions": {

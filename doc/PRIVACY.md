@@ -61,7 +61,7 @@ When the user opens **Augur AI** (the wand button in the nav) and sends their fi
 - *Search* opens your search engine in a new tab with the words on the card.
 - *Summarize from Wikipedia* sends the search terms to Wikipedia's public API, then the on-device model summarizes the articles. Wikipedia sees the terms and your IP address, as with any visit. No host permission is involved: that API allows reads from any page.
 
-**Acting on tabs.** The model only picks which tool fits a request. Finding tabs and pages, listing old tabs, grouping and saving are done by Augur's own code on this computer, and nothing is closed, grouped or saved until you click on the card.
+**Acting on tabs.** The on-device model picks a tool and fills in its arguments; Augur's own code runs it on this computer and hands the result back to the model, which writes the answer. That result can hold tab titles, sites you visited and how long you spent on them. It goes to the on-device model only. Nothing is closed, grouped or saved until you click on the card.
 
 The Prompt API is exposed as `window.LanguageModel`. Augur calls `LanguageModel.create()` and `session.promptStreaming()` — both of which route to Chrome's own on-device runtime. Augur does not (and cannot) route prompts to any cloud service.
 

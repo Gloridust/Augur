@@ -71,11 +71,16 @@ const nano = await window.LanguageModel?.availability().catch(() => 'unavailable
 if (!nano || nano === 'unavailable' || /stub|slow/.test(location.search)) {
   window.LanguageModel = (await import('./fake-nano')).fakeNano(location.search.includes('slow') ? 16_000 : 4_000);
 }
-chrome.history.search = async () => [
+const pages = [
   { url: 'https://github.com/TanStack/table', title: 'TanStack/table: Headless UI for building tables', visitCount: 12, lastVisitTime: Date.now() - 2 * 3.6e6 },
   { url: 'https://www.zhihu.com/question/1', title: '如何系统地学习前端性能优化？ - 知乎', visitCount: 3, lastVisitTime: Date.now() - 30 * 3.6e6 },
   { url: 'https://developer.mozilla.org/en-US/docs/Web/API/CompressionStream', title: 'CompressionStream - Web APIs | MDN', visitCount: 5, lastVisitTime: Date.now() - 5 * 3.6e6 },
 ];
+const visits = new Map<string, number[]>(pages.map((p) => [p.url, [p.lastVisitTime]]));
+chrome.history.search = async (q: { startTime?: number; endTime?: number }) =>
+  pages.filter((p) => visits.get(p.url)!.some((ts) => ts >= (q.startTime ?? 0) && ts < (q.endTime ?? Infinity)));
+chrome.history.getVisits = async ({ url }: { url: string }) =>
+  (visits.get(url) ?? []).map((visitTime) => ({ visitTime, transition: 'link', isLocal: true }));
 
 const HOUR = 3_600_000;
 const now = Date.now();
@@ -174,8 +179,46 @@ async function seed() {
   await flushAll();
 }
 
+// ?stats: 75 days in which every period has its own favourite, so a question
+// answered for the wrong one shows.
+async function seedStats() {
+  const { db } = await import('../src/shared/db');
+  await db.events.clear();
+  const at = (daysAgo: number, hour: number) => new Date(new Date().setHours(0, 0, 0, 0)).setDate(new Date().getDate() - daysAgo) + hour * HOUR;
+  const d = new Date();
+  const monday = (d.getDay() + 6) % 7;
+  const rows: object[] = [];
+  let tabId = 9000;
+  const use = (host: string, daysAgo: number, opened: number, minutes: number, hour: number) => {
+    const url = `https://${host}/`;
+    if (!visits.has(url)) {
+      visits.set(url, []);
+      pages.push({ url, title: host, visitCount: 1, lastVisitTime: 0 });
+    }
+    const start = at(daysAgo, hour);
+    if (start + minutes * 60_000 > now) return;
+    for (let i = 0; i < opened; i++) visits.get(url)!.push(start + i * 60_000);
+    const common = { tabId: tabId++, domain: host.replace('www.', ''), url, title: host };
+    rows.push({ ...common, type: 'focus', ts: start }, { ...common, type: 'blur', ts: start + minutes * 60_000, focusMs: minutes * 60_000 });
+  };
+  for (let n = 75; n >= 0; n--) {
+    const day = new Date(at(n, 12));
+    const thisMonth = day.getMonth() === d.getMonth();
+    use('github.com', n, 4, 20, 10);
+    use('www.notion.so', n, 1, 45, 14);
+    use('mail.google.com', n, 2, 5, 9);
+    if (n === 0) use('news.ycombinator.com', 0, 9, 3, 0);
+    if (n === 1) use('www.shopee.sg', 1, 30, 55, 20);
+    if (n <= monday) use('arxiv.org', n, 14, 10, 0.1);
+    else if (n <= monday + 7) use('www.figma.com', n, 16, 10, 16);
+    use(thisMonth ? 'www.zhihu.com' : 'www.bilibili.com', n, 8, 15, 21);
+  }
+  await db.events.bulkAdd(rows as never[]);
+}
+
 await import('../src/background/index');
 await seed();
+if (location.search.includes('stats')) await seedStats();
 if (location.search.includes('many')) {
   const { db } = await import('../src/shared/db');
   if ((await db.stash.count()) === 0) {
@@ -196,5 +239,23 @@ if (location.search.includes('many')) {
     ] as never[]);
   }
 }
-(window as unknown as { __augur: unknown }).__augur = { chrome, tabs, rpcCounts, ChromeEvent };
+// Types a question into the open assistant and returns what it did.
+async function say(q: string) {
+  const box = [...document.querySelectorAll('textarea')].find((x) => x.placeholder && !x.ariaHidden)!;
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, q);
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 100));
+  const t0 = performance.now();
+  box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  await new Promise((r) => setTimeout(r, 200));
+  for (;;) {
+    const all = (await chrome.storage.session.get('augur:ai:messages'))['augur:ai:messages'] ?? [];
+    const last = all[all.length - 1];
+    if (last?.role === 'assistant' && !last.streaming) {
+      return { q, ms: Math.round(performance.now() - t0), steps: last.steps, answer: last.content, card: last.card?.kind };
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+(window as unknown as { __augur: unknown }).__augur = { chrome, tabs, rpcCounts, ChromeEvent, say };
 await import('../src/dashboard/main');

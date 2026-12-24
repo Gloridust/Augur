@@ -269,6 +269,22 @@ try {
   check('cleanup sweep sees the open tabs', typeof pred.cleanup === 'number' && pred.cleanup >= 6, `${pred.cleanup} tabs`);
   check('data.flush + model.evaluate RPCs', pred.flush === true && pred.evalOk === true, `evaluated=${pred.evaluated}`);
 
+  // A month of heavy use, answered from Chrome's own history.
+  const stats = await evaluate(dS, `(async () => {
+    const add = Array.from({ length: 3000 }, (_, i) => chrome.history.addUrl({ url: 'https://site' + (i % 40) + '.example/p' + i }));
+    await Promise.all(add);
+    const rpc = (req) => new Promise((res) => chrome.runtime.sendMessage(req, res));
+    const t0 = performance.now();
+    const r = await rpc({ kind: 'insights.period', start: Date.now() - 30 * 864e5, end: Date.now() + 1000 });
+    const ms = Math.round(performance.now() - t0);
+    if (!r.ok) return { error: r.error };
+    const seeded = r.data.sites.filter((s) => s.domain.endsWith('.example'));
+    return { ms, sites: seeded.length, visits: seeded.reduce((n, s) => n + s.visits, 0), focusMs: r.data.focusMs, logged: await new Promise((res) => { const q = indexedDB.open('augur'); q.onsuccess = () => { const g = q.result.transaction('events').objectStore('events').getAll(); g.onsuccess = () => res(g.result.filter((e) => e.type === 'blur').reduce((n, e) => n + e.focusMs, 0)); }; }) };
+  })()`);
+  check('insights.period counts every page visit', stats.sites === 40 && stats.visits === 3000, JSON.stringify(stats));
+  // Not "> 0": nobody touching the computer counts as idle, and logs 0.
+  check('insights.period adds up the logged time in view, in under 3 s', stats.focusMs === stats.logged && stats.ms < 3000, JSON.stringify(stats));
+
   // ── 6. Export + debug bundle through the real Settings UI ────────────
   await send('Runtime.enable', {}, dS);
   const ui = await evaluate(dS, `(async () => {

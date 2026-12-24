@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseBlocks } from '../src/dashboard/assistant/Markdown';
-import { relevance, timeRange } from '../src/dashboard/assistant/lookup';
+import { asCall, inventedNumbers } from '../src/dashboard/assistant/agent';
+import { isFollowUp, relevance } from '../src/dashboard/assistant/lookup';
 import { loadProgress } from '../src/dashboard/assistant/nano';
-import { isFollowUp, parseToolCall } from '../src/dashboard/assistant/router';
-import { bestParagraphs, duplicates, searchQuery, toQuestion } from '../src/dashboard/assistant/tools';
+import { isoDay, periodBefore, resolvePeriod } from '../src/dashboard/assistant/period';
+import { duplicates, searchQuery, toQuestion } from '../src/dashboard/assistant/tools';
+import { bestParagraphs } from '../src/dashboard/assistant/wiki';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -12,9 +14,9 @@ const tab = (id: number, url: string, extra: Partial<chrome.tabs.Tab> = {}) =>
 
 describe('assistant', () => {
   it('falls back to talking when the routing answer is unusable', () => {
-    expect(parseToolCall('{"tool":"clean_tabs","query":" x "}')).toEqual({ tool: 'clean_tabs', query: 'x' });
-    expect(parseToolCall('{"tool":"delete_everything","query":""}').tool).toBe('chat');
-    expect(parseToolCall('{"tool":"find_ta').tool).toBe('chat');
+    expect(asCall({ tool: 'clean_tabs', query: ' x ' })).toEqual({ tool: 'clean_tabs', query: 'x' });
+    expect(asCall({ tool: 'delete_everything', query: '' }).tool).toBe('chat');
+    expect(asCall(undefined).tool).toBe('chat');
   });
 
   it('matches paraphrased and Chinese queries, and not unrelated pages', () => {
@@ -23,15 +25,43 @@ describe('assistant', () => {
     expect(relevance('签证 网页', visa)).toBeGreaterThan(0.5);
     expect(relevance('B站 视频', { title: '一个视频', url: 'https://www.bilibili.com/video/1' })).toBeGreaterThan(0.9);
     expect(relevance('WebGPU', visa)).toBe(0);
+    expect(relevance('notion.so', { title: 'Some talk — YouTube', url: 'https://www.youtube.com/' })).toBe(0);
   });
 
-  it('reads dates from the message', () => {
+  it('turns the period the model names into real dates', () => {
+    const now = new Date(2026, 11, 25, 15).getTime(); // a Friday
+    const days = (args: Record<string, string | number>) => {
+      const r = resolvePeriod(args, now);
+      return r && [isoDay(r.start), isoDay(r.end - 1)];
+    };
+    expect(days({ period: 'this_month' })).toEqual(['2026-12-01', '2026-12-25']);
+    expect(days({ period: 'last_month' })).toEqual(['2026-11-01', '2026-11-30']);
+    expect(days({ period: 'this_week' })).toEqual(['2026-12-21', '2026-12-25']);
+    expect(days({ period: 'last_week' })).toEqual(['2026-12-14', '2026-12-20']);
+    expect(days({ period: 'n_days_ago', n: 2 })).toEqual(['2026-12-23', '2026-12-23']);
+    expect(days({ period: 'last_n_days', n: 7 })).toEqual(['2026-12-19', '2026-12-25']);
+    expect(days({ period: 'dates', from: '2026-11-03', to: '' })).toEqual(['2026-11-03', '2026-11-03']);
+    expect(days({ period: 'dates', from: '2027-01-01', to: '2027-01-31' })).toBeNull();
+    expect(days({ period: 'any' })).toBeNull();
+  });
+
+  it('compares a running week or month with the same days of the last one', () => {
     const now = new Date(2026, 11, 25, 15).getTime();
-    const y = timeRange('昨天看的', now)!;
-    expect(new Date(y.start).getDate()).toBe(24);
-    expect(new Date(y.end).getDate()).toBe(25);
-    expect(new Date(timeRange('3 days ago', now)!.start).getDate()).toBe(22);
-    expect(timeRange('那篇文章', now)).toBeNull();
+    const days = (period: string) => {
+      const r = periodBefore({ period }, resolvePeriod({ period }, now)!);
+      return [isoDay(r.start), isoDay(r.end - 1)];
+    };
+    expect(days('this_week')).toEqual(['2026-12-14', '2026-12-18']);
+    expect(days('this_month')).toEqual(['2026-11-01', '2026-11-25']);
+    expect(days('last_month')).toEqual(['2026-10-01', '2026-10-31']);
+    expect(days('yesterday')).toEqual(['2026-12-23', '2026-12-23']);
+  });
+
+  it('catches figures the model made up, not reformatted ones', () => {
+    const data = 'Period: 2026-12-01 to 2026-12-25\n1. github.com (1234 pages); 5 小时 3 分钟';
+    expect(inventedNumbers('12 月 1 日到 25 日，github.com 打开了 1,234 页，共 5 小时 3 分钟。', data)).toEqual([]);
+    expect(inventedNumbers('github.com 打开了 1243 页', data)).toEqual(['1243']);
+    expect(inventedNumbers('下午 2 点最活跃', '14:00–15:00 (3 小时)')).toEqual([]);
   });
 
   it('searches for what was asked, not what the model made of it', () => {
@@ -65,6 +95,8 @@ describe('assistant', () => {
     expect(q.options[q.answer]).toBe('a');
     expect(q.options).toHaveLength(3);
     expect(toQuestion({ question: 'Q', correct: 'a', wrong: ['a', 'a', 'b'], why: '' })).toBeNull();
+    expect(toQuestion({ question: '哪个对？ A. 圆 B. 方', correct: 'a', wrong: ['b', 'c', 'd'], why: '' })).toBeNull();
+    expect(toQuestion({ question: 'Q', correct: 'A. x', wrong: ['B. y', 'C、z', 'D) w'], why: '' })!.options.sort()).toEqual(['w', 'x', 'y', 'z']);
   });
 
   it('never shows the load as finished before it is', () => {

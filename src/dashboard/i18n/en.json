@@ -215,12 +215,12 @@
     "quick": {
       "clean": "Clear out old tabs",
       "group": "Group tabs by topic",
-      "recap": "Recap my day",
+      "recap": "What I looked at today",
       "save": "Save tabs as a workspace"
     },
     "example": {
+      "stats": "Which site did I visit most this month?",
       "find": "Where's that GitHub page from yesterday?",
-      "search": "Look up tomorrow's weather",
       "quiz": "Quiz me on world geography"
     },
     "doing": {
@@ -233,9 +233,10 @@
       "group_tabs": "Sorting your tabs…",
       "save_workspace": "Collecting your tabs…",
       "open_workspace": "Looking for workspaces…",
-      "recap": "Adding up today…",
       "quiz": "Writing questions…",
-      "choices": "Thinking of options…"
+      "choices": "Thinking of options…",
+      "browsing_stats": "Adding it up…",
+      "answer": "Writing the answer…"
     },
     "topics": {
       "work": "Work",
@@ -250,36 +251,9 @@
       "other": "Other"
     },
     "tools": {
-      "noTabs": "There are no tabs to save right now.",
-      "saveWorkspace": "Give it a name and it's saved:",
-      "noWorkspaces": "You haven't saved any workspaces yet.",
-      "workspaces_one": "Found {{count}} workspace:",
-      "workspaces_other": "Found {{count}} workspaces:",
-      "tab": "This one is open:",
-      "tabs": "{{count}} matching tabs are open:",
-      "allTabs_one": "{{count}} tab is open.",
-      "allTabs_other": "{{count}} tabs are open. Most recently used first:",
-      "notOpenButVisited": "Not open right now, but it's in your history:",
-      "page": "Probably this one:",
-      "pages": "The {{count}} closest matches:",
-      "nothingFound": "Nothing in your tabs or history for \"{{query}}\". Search the web?",
-      "webSearch": "This one needs the web:",
       "duplicate": "Open more than once",
       "idle": "Not viewed for {{ago}}",
-      "ago": "{{ago}} ago",
-      "nothingToClean_one": "All tidy. Nothing to clear in {{count}} tab.",
-      "nothingToClean_other": "All tidy. Nothing to clear in {{count}} tabs.",
-      "clean_one": "{{count}} of {{total}} tabs may be done with. Tick the ones to close:",
-      "clean_other": "{{count}} of {{total}} tabs may be done with. Tick the ones to close:",
-      "tooFewToGroup": "Too few ungrouped tabs to sort.",
-      "noGroups": "These tabs are all about different things, so there are no groups to make.",
-      "groups_one": "These could go into {{count}} group:",
-      "groups_other": "These could go into {{count}} groups:",
-      "recap": "Today so far:",
-      "recapEmpty": "Nothing recorded yet today.",
-      "quiz": "Let's see how many you get:",
-      "quizFailed": "No questions came out. Try another topic.",
-      "choices": "Pick one:"
+      "ago": "{{ago}} ago"
     },
     "card": {
       "search": "Search {{engine}}",
@@ -310,17 +284,29 @@
       "tabs_one": "{{count}} tab",
       "tabs_other": "{{count}} tabs",
       "open": "Open",
-      "focus": "Focused",
-      "sites": "Sites visited",
-      "opened": "Tabs opened",
-      "top": "Most time on",
-      "busiest": "Busiest hour",
+      "focus": "browsing",
+      "sites": "sites",
       "next": "Next",
       "writing": "Writing the next one…",
       "moreQuiz": "Another set",
       "score": "{{score}} of {{total}} right",
       "mayErr": "Written by the on-device model; may contain mistakes",
-      "picked": "I'll go with \"{{option}}\". Tell me more"
+      "picked": "I'll go with \"{{option}}\". Tell me more",
+      "pages": "pages",
+      "pageCount_one": "{{count}} page",
+      "pageCount_other": "{{count}} pages"
+    },
+    "tool": {
+      "find_tab": "Looked through tabs",
+      "find_page": "Looked through history",
+      "web_search": "Prepared a search",
+      "clean_tabs": "Checked tabs",
+      "group_tabs": "Sorted tabs",
+      "save_workspace": "Collected tabs",
+      "open_workspace": "Looked for workspaces",
+      "browsing_stats": "Looked up browsing data",
+      "quiz": "Wrote questions",
+      "choices": "Thought of options"
     }
   },
   "pins": {

@@ -7,6 +7,7 @@ import type {
   RecommendFeatures,
   StashedTab,
   TabEvent,
+  BrowsingStats,
   TodayRecap,
   Workspace,
   WorkspaceTab,
@@ -352,6 +353,12 @@ export async function restoreWorkspace(
 export async function fetchTodayRecap(): Promise<TodayRecap | null> {
   const r = await callRpc({ kind: 'insights.today' });
   return r.ok && r.kind === 'insights.today' ? r.data : null;
+}
+
+export async function fetchBrowsingStats(start: number, end: number, domains?: string[]): Promise<BrowsingStats> {
+  const r = await callRpc({ kind: 'insights.period', start, end, domains });
+  if (!r.ok || r.kind !== 'insights.period') throw new Error('insights.period failed');
+  return r.data;
 }
 
 export async function rerankPinsViaModel(pins: PinRerankInput[]): Promise<PinRerankRow[]> {

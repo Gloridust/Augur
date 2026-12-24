@@ -399,7 +399,18 @@ export interface TodayRecap {
   domainsVisited: number;
   focusMinutes: number;
   topDomain?: { domain: string; focusMs: number };
-  busiestHour?: { hour: number; eventCount: number };
+  busiestHour?: { hour: number };
+}
+
+export interface BrowsingStats {
+  start: number;
+  end: number;
+  focusMs: number;
+  visits: number; // pages opened
+  sites: Array<{ domain: string; focusMs: number; visits: number }>;
+  days: Array<{ ts: number; focusMs: number; visits: number }>;
+  hours: Array<{ focusMs: number; visits: number }>;
+  trackedSince?: number;
 }
 
 export interface WindowGroup {

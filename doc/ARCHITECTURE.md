@@ -113,6 +113,18 @@ Some surfaces in the dashboard need to share state across multiple newtab pages 
 
 Example: [`useAssistant.ts`](../src/dashboard/assistant/useAssistant.ts) — Augur AI chat history is shared. Two open dashboard tabs see the same conversation, and the streaming text appears in both as the writing tab flushes chunks every 250 ms.
 
+### The assistant is an agent loop
+
+[`agent.ts`](../src/dashboard/assistant/agent.ts) runs it: the model picks a tool, fills in its arguments, code executes it, the result goes back to the model, and the model calls another tool or answers. A [`Tool`](../src/dashboard/assistant/tool.ts) is an object with a `name`, a `description` and `parameters` the model reads, and an `execute()` that returns `content` for the model and a card for the user. To add one, write the object and list it in [`tools.ts`](../src/dashboard/assistant/tools.ts); the prompts are built from it.
+
+Three things differ from an agent on a large model, all because Gemini Nano is small:
+
+- **One decision per call.** Chrome accepts `tools` but doesn't call them (Chrome 159), so each step is a question whose answer is forced into shape by a JSON schema.
+- **Code does the arithmetic.** The model says `last_week`; [`period.ts`](../src/dashboard/assistant/period.ts) does the calendar, and results arrive already added up and formatted.
+- **Numbers are checked.** An answer containing a figure that is not in the result is written again, and dropped if it is wrong twice; the card under it shows the real ones.
+
+Tools never change anything. Closing, grouping and saving are buttons on the card. After changing a tool or prompt, run `npm run harness` and open `/router-bench.html` in a Chrome that has Gemini Nano: it scores tool choice, arguments and chaining on messages the prompts don't contain.
+
 ### Background dashboards do no work
 
 The dashboard is the new-tab page, so a heavy tab user keeps many copies of it in background tabs. [`liveRefresh.ts`](../src/dashboard/liveRefresh.ts) is the one way a surface subscribes to tab activity or polls: events are debounced, `onUpdated` only counts when a shown property changed (url, title, favicon, pinned, discarded, group), and a hidden page records that it is stale and refreshes once when it becomes visible. Suggestions and OracleHint share one `recommend.open` round-trip; OracleHint waits until the page is visible before showing (and logging an impression).
@@ -160,7 +172,7 @@ src/
 │   ├── rf-train.ts · eval.ts         # forest, replay warm-up, backtest/replay eval
 │   ├── flush.ts · lazy.ts            # batched writes, cached loads
 │   ├── pins.ts                       # pin reranker (Head A consumer)
-│   ├── insights.ts                   # heatmap + today recap
+│   ├── insights.ts                   # heatmap, today, any period
 │   ├── persistence.ts                # KV load/save (model + bandit + embedding)
 │   ├── data-ops.ts                   # flush / invalidate hooks · wipe · reset · inspect
 │   ├── stash.ts · workspaces.ts      # session-style helpers
@@ -185,7 +197,7 @@ src/
     │   ├── useTabs · usePins · useSmartPinSort · useUserName
     │   ├── useDataSummary · useSearchEngine
     │   └── useRecentSearches · useSearchSuggestions
-    ├── assistant/                   # Augur AI: model loading, tool router, tools, cards
+    ├── assistant/                   # Augur AI: model loading, agent loop, tools, cards
     └── i18n/{index.ts, en.json, zh.json}
 public/
 ├── _locales/{en,zh_CN}/messages.json # MV3 manifest-level i18n

@@ -215,3 +215,21 @@ export function releaseModelLater(): void {
     if (state.phase === 'ready') set({ phase: 'idle' });
   }, RELEASE_MS);
 }
+
+// A one-off constrained question. The session is neutral, so each task can
+// bring its own instructions.
+export const taskSession = () =>
+  baseSession('task', [{ role: 'system', content: 'Follow the instructions exactly. Output JSON only.' }]);
+
+export const ask = async <R>(instructions: string, input: string, schema: object, signal: AbortSignal): Promise<R> =>
+  decide<R>(await taskSession(), `${instructions}\n\n${input}`, schema, signal);
+
+// One question to a fresh copy of the session, answered in the schema's shape.
+export async function decide<R>(session: LMSession, input: string, schema: object, signal?: AbortSignal): Promise<R> {
+  const s = await session.clone();
+  try {
+    return JSON.parse(await s.prompt(input, { signal, responseConstraint: schema, omitResponseConstraintInput: true })) as R;
+  } finally {
+    s.destroy();
+  }
+}

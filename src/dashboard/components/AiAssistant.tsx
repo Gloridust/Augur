@@ -11,11 +11,11 @@ import CloseFullscreenIcon from '@mui/icons-material/CloseFullscreen';
 import EditNoteIcon from '@mui/icons-material/AddComment';
 import OpenInFullIcon from '@mui/icons-material/OpenInFull';
 import StopIcon from '@mui/icons-material/Stop';
-import { CardView } from '../assistant/CardView';
+import { CardView, Steps } from '../assistant/CardView';
 import { LoadingOverlay } from '../assistant/LoadingOverlay';
 import { Markdown } from '../assistant/Markdown';
 import { keepModel, probeModel, releaseModelLater, useModelState } from '../assistant/nano';
-import { loadRouter, type ToolCall } from '../assistant/router';
+import { warmUp, type ToolCall } from '../assistant/agent';
 import { useAssistant, type Assistant, type ChatMessage } from '../assistant/useAssistant';
 
 const LARGE_KEY = 'augur:ai:large';
@@ -39,7 +39,7 @@ export function AiAssistant() {
   // Load as soon as the panel opens, so the wait overlaps with typing. A
   // model that isn't on this machine yet is not fetched without being asked.
   useEffect(() => {
-    if (open && phase === 'idle') void loadRouter().catch(() => undefined);
+    if (open && phase === 'idle') void warmUp().catch(() => undefined);
     // Not on a later return to 'idle': that is a failed load, and retrying
     // in a loop would only pile onto the memory pressure behind it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -258,12 +258,14 @@ function Message({ message: m, chat }: { message: ChatMessage; chat: Assistant }
       </Box>
     );
   }
+  const working = m.steps?.find((s) => s.result === undefined);
   return (
     <Stack spacing={1.25} sx={{ fontSize: 14, lineHeight: 1.6 }}>
+      {m.steps && <Steps steps={m.steps} />}
       {m.content && <Markdown text={m.content} />}
       {m.streaming && !m.content && (
         <Typography role="status" sx={{ fontSize: 13, color: 'text.secondary', animation: 'augur-think 1.4s ease-in-out infinite', '@keyframes augur-think': { '50%': { opacity: 0.45 } } }}>
-          {t(`ai.doing.${m.call?.tool ?? 'route'}`)}
+          {t(`ai.doing.${working ? working.tool : m.steps ? 'answer' : 'route'}`)}
         </Typography>
       )}
       {m.card && <CardView message={m} chat={chat} />}
@@ -276,10 +278,10 @@ function Message({ message: m, chat }: { message: ChatMessage; chat: Assistant }
 const QUICK: Array<{ key: string; call: ToolCall }> = [
   { key: 'clean', call: { tool: 'clean_tabs', query: '' } },
   { key: 'group', call: { tool: 'group_tabs', query: '' } },
-  { key: 'recap', call: { tool: 'recap', query: '' } },
+  { key: 'recap', call: { tool: 'browsing_stats', query: '', args: { period: 'today', site: '', show: 'most_time' } } },
   { key: 'save', call: { tool: 'save_workspace', query: '' } },
 ];
-const EXAMPLES = ['find', 'search', 'quiz'];
+const EXAMPLES = ['stats', 'find', 'quiz'];
 
 function Welcome({ chat }: { chat: Assistant }) {
   const { t } = useTranslation();
@@ -290,7 +292,7 @@ function Welcome({ chat }: { chat: Assistant }) {
   if (phase === 'downloadable') {
     return (
       <Notice title={t('ai.download.title')} body={t('ai.download.body')}>
-        <Button variant="contained" onClick={() => void loadRouter().catch(() => undefined)}>
+        <Button variant="contained" onClick={() => void warmUp().catch(() => undefined)}>
           {t('ai.download.start')}
         </Button>
       </Notice>
@@ -299,7 +301,7 @@ function Welcome({ chat }: { chat: Assistant }) {
   if (phase === 'idle' && error) {
     return (
       <Notice title={t('ai.loadFailed')} body={error}>
-        <Button variant="outlined" onClick={() => void loadRouter().catch(() => undefined)}>
+        <Button variant="outlined" onClick={() => void warmUp().catch(() => undefined)}>
           {t('ai.retry')}
         </Button>
       </Notice>

@@ -51,7 +51,7 @@ Nothing leaves your browser. Ever. · 没有任何数据离开浏览器，永远
 ### 🪄 Augur AI · 本地 AI 对话
 
 - Magic-wand button in the nav opens a chat panel powered by Chrome's built-in **Gemini Nano** (Prompt API, Chrome 138+); enlarge it for longer chats. · 顶栏的魔法棒按钮打开聊天面板，由 Chrome 内置 **Gemini Nano**（Prompt API，Chrome 138+）驱动；可放大成大窗口长聊。
-- **It can do things**: find an open tab or a page from your history by description, clear out old and duplicate tabs, group tabs by topic, save and reopen workspaces, recap today, search the web, summarize from Wikipedia, quiz you, offer choices. The model only picks the tool; nothing is closed, grouped or sent until you click the card. · **会办事**：按描述找标签页或历史网页、清理旧标签和重复标签、按主题分组、保存/打开工作区、今日小结、上网搜索、总结维基百科、出选择题、给选项。模型只负责选工具，关闭、分组、联网都要你在卡片上点了才执行。
+- **It can do things**: find an open tab or a page from your history by description, clear out old and duplicate tabs, group tabs by topic, save and reopen workspaces, answer questions about your own browsing ("which site did I visit most this month?"), search the web, summarize from Wikipedia, quiz you, offer choices. The model picks the tool, fills in its arguments and writes the answer from what comes back, and every call is shown above the answer; nothing is closed, grouped or sent until you click the card. · **会办事**：按描述找标签页或历史网页、清理旧标签和重复标签、按主题分组、保存/打开工作区、回答关于你自己浏览数据的问题（「我这个月访问最多的网站是哪个？」）、上网搜索、总结维基百科、出选择题、给选项。模型自己选工具、填参数，再根据查到的结果写回答，每次调用都显示在回答上方；关闭、分组、联网都要你在卡片上点了才执行。
 - **No API key, and the chat is never uploaded** — the model runs on-device. First use downloads about 4 GB, once. After that, loading it into memory takes up to ~20 s when it hasn't been used for a few minutes; it starts as soon as you open the panel. · **无需 API key，对话不上传**——模型在本机运行。首次使用需下载约 4 GB，仅一次。之后隔几分钟没用，再打开要把模型读进内存，最多约 20 秒，打开面板就开始载入。
 - **Cross-tab synced** via `chrome.storage.session` — open Augur in two tabs and they share the same conversation in real time, streaming text appears in both. · **跨标签同步**：用 `chrome.storage.session` 存储，开两个 Augur 标签会共享同一段对话，回答流式生成时两边都能看到字一个个出来。
 - Auto-clears after 30 minutes of inactivity (timer anchored to `lastActivity` in storage), or click the refresh icon for an immediate wipe. Stop button aborts an in-flight stream. · 30 分钟无新消息自动清空（基于存储中的 `lastActivity`），也可点刷新图标手动清。流式回答中可点停止。
@@ -273,7 +273,7 @@ src/
 │   ├── rf-train.ts · eval.ts         # forest · replay warm-up · backtest
 │   ├── flush.ts · lazy.ts            # batched model writes · cached loads
 │   ├── pins.ts                       # Pin reranker (Head A consumer)
-│   ├── insights.ts                   # heatmap · today recap
+│   ├── insights.ts                   # heatmap · today · any period
 │   ├── persistence.ts                # model + bandit state via kv
 │   ├── data-ops.ts                   # flush/invalidate hooks · wipe · reset · inspect
 │   ├── stash.ts · workspaces.ts      # session-style storage helpers
@@ -298,7 +298,7 @@ src/
     │   ├── useTabs · usePins · useSmartPinSort
     │   ├── useUserName · useDataSummary · useSearchEngine
     │   └── useRecentSearches · useSearchSuggestions
-    ├── assistant/                   # Augur AI: model loading, tool router, tools, cards
+    ├── assistant/                   # Augur AI: model loading, agent loop, tools, cards
     └── i18n/{index.ts, en.json, zh.json}
 public/
 ├── _locales/{en,zh_CN}/messages.json # MV3 manifest-level strings

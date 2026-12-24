@@ -57,6 +57,7 @@ A capsule at the top of a new tab, only when the model is confident. The best gu
 A 420 px panel under the wand button; the enlarge button turns the same conversation into an 860 px window. Your messages sit in a neutral bubble, answers are plain text, tool results are cards.
 
 - **Cards never act on their own.** Close, stash, group and save are buttons, nothing is preselected, and closing or grouping can be undone.
+- **Tool calls are visible.** Each one is a line above the answer; opening it shows the arguments the model chose and the text it got back.
 - **Cold load.** The conversation is blurred behind the mark, whose rays light up as the model loads. The Prompt API reports no progress, so it is an estimate from this machine's earlier loads and stops short of 100% until the model answers. The composer stays usable.
 
 ### Pins

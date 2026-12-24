@@ -10,6 +10,8 @@ import { toast } from '../components/Toaster';
 import { searchUrlFor, useSearchEngine } from '../hooks/useSearchEngine';
 import { cleanRows, createGroups, openPage, reopen, ungroup } from './actions';
 import type { Card, TabRow } from './cards';
+import { howLong } from './stats';
+import type { Step } from './tool';
 import { ago, openTabs, QUIZ_SIZE } from './tools';
 import type { Assistant, ChatMessage } from './useAssistant';
 
@@ -35,8 +37,8 @@ export function CardView({ message, chat }: { message: ChatMessage; chat: Assist
       return <SaveWorkspace card={card} update={update} />;
     case 'workspaces':
       return <Workspaces card={card} />;
-    case 'recap':
-      return <Recap card={card} />;
+    case 'stats':
+      return <Stats card={card} />;
     case 'quiz':
       return <Quiz card={card} update={update} busy={chat.busy} onMore={(text) => void chat.send(text, { tool: 'quiz', query: card.topic })} />;
     case 'choices':
@@ -416,30 +418,108 @@ function Workspaces({ card }: { card: Of<'workspaces'> }) {
   );
 }
 
-function Recap({ card }: { card: Of<'recap'> }) {
-  const { t } = useTranslation();
-  const rows: Array<[string, string]> = [
-    [t('ai.card.focus'), t('duration.minutes', { count: card.focusMinutes })],
-    [t('ai.card.sites'), String(card.sites)],
-    [t('ai.card.opened'), String(card.tabs)],
-  ];
-  if (card.top) rows.push([t('ai.card.top'), `${card.top.domain} · ${t('duration.minutes', { count: card.top.minutes })}`]);
-  if (card.hour !== undefined) rows.push([t('ai.card.busiest'), `${card.hour}:00–${(card.hour + 1) % 24}:00`]);
+function Stats({ card }: { card: Of<'stats'> }) {
+  const { t, i18n } = useTranslation();
+  const day = (ts: number) => new Date(ts).toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' });
+  const span = (from: number, to: number) => (day(from) === day(to - 1) ? day(from) : `${day(from)} – ${day(to - 1)}`);
+  const byVisits = card.show === 'most_visited';
+  const value = (r: { focusMs: number; visits: number }) => (byVisits ? r.visits : r.focusMs);
+  const max = Math.max(1, ...card.rows.map(value));
+  const time = (ms: number) => howLong(ms, t);
+  const columns = card.show === 'hours' || card.show === 'days';
+  const name = (label: string) => {
+    if (card.show === 'days') return day(new Date(`${label}T00:00`).getTime());
+    if (card.show !== 'compare') return label;
+    const [from, to] = label.split('/').map((x) => new Date(`${x}T00:00`).getTime());
+    return span(from, to + 1);
+  };
   return (
     <Shell>
-      <Box component="dl" sx={{ m: 0, px: 1.5, py: 1 }}>
-        {rows.map(([label, value]) => (
-          <Stack key={label} direction="row" justifyContent="space-between" spacing={2} sx={{ py: 0.4, fontSize: 13 }}>
-            <Box component="dt" sx={{ color: 'text.secondary' }}>
+      <Box sx={{ px: 1.5, py: 1.25 }}>
+        <Typography sx={{ fontSize: 12.5, color: 'text.secondary', overflowWrap: 'anywhere' }}>
+          {[span(card.start, card.end), card.only?.slice(0, 3).join(', ')].filter(Boolean).join(' · ')}
+        </Typography>
+        <Stack direction="row" flexWrap="wrap" columnGap={2} sx={{ mb: 1.25, fontSize: 13 }}>
+          {[
+            [time(card.focusMs), t('ai.card.focus')],
+            [card.visits.toLocaleString(), t('ai.card.pages')],
+            ...(card.only ? [] : [[card.sites.toLocaleString(), t('ai.card.sites')]]),
+          ].map(([n, label]) => (
+            <Box key={label} component="span" sx={{ color: 'text.secondary' }}>
+              <Box component="span" className="augur-num" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                {n}
+              </Box>{' '}
               {label}
             </Box>
-            <Box component="dd" className="augur-num" sx={{ m: 0, fontWeight: 500, textAlign: 'right' }}>
-              {value}
-            </Box>
+          ))}
+        </Stack>
+        {columns ? (
+          <>
+            <Stack direction="row" alignItems="flex-end" sx={{ height: 72, gap: '2px' }}>
+              {card.rows.map((r) => (
+                <Box
+                  key={r.label}
+                  title={`${name(r.label)} · ${time(r.focusMs)}`}
+                  sx={{ flex: 1, minWidth: 0, height: `${Math.max(3, (100 * value(r)) / max)}%`, borderRadius: '2px 2px 0 0', bgcolor: value(r) ? 'primary.main' : 'action.selected' }}
+                />
+              ))}
+            </Stack>
+            <Stack direction="row" justifyContent="space-between" className="augur-num" sx={{ mt: 0.5, fontSize: 11.5, color: 'text.secondary' }}>
+              {(card.show === 'hours' ? ['0:00', '12:00', '24:00'] : [...new Set([name(card.rows[0].label), name(card.rows[card.rows.length - 1].label)])]).map((x) => (
+                <span key={x}>{x}</span>
+              ))}
+            </Stack>
+          </>
+        ) : (
+          <Stack component="ol" spacing={0.9} sx={{ m: 0, p: 0, listStyle: 'none', fontSize: 13 }}>
+            {card.rows.map((r) => (
+              <Box component="li" key={r.label}>
+                <Stack direction="row" justifyContent="space-between" spacing={2}>
+                  <Typography noWrap sx={{ fontSize: 'inherit' }}>
+                    {name(r.label)}
+                  </Typography>
+                  <Box component="span" className="augur-num" sx={{ flexShrink: 0, color: 'text.secondary' }}>
+                    {byVisits ? t('ai.card.pageCount', { count: r.visits }) : time(r.focusMs)}
+                  </Box>
+                </Stack>
+                <Box sx={{ mt: 0.4, height: 4, borderRadius: 1, bgcolor: 'primary.main', width: `${Math.max(1, (100 * value(r)) / max)}%` }} />
+              </Box>
+            ))}
           </Stack>
-        ))}
+        )}
       </Box>
     </Shell>
+  );
+}
+
+// What the model really called, with what, and what came back.
+export function Steps({ steps }: { steps: Step[] }) {
+  const { t } = useTranslation();
+  return (
+    <Stack spacing={0.25}>
+      {steps.map((s, i) => {
+        const given = Object.entries(s.args).filter(([, v]) => v !== '' && v !== 0 && v !== 'any');
+        return (
+          <Box
+            key={i}
+            component="details"
+            sx={{ fontSize: 12.5, color: 'text.secondary', '& summary': { cursor: 'pointer', overflowWrap: 'anywhere' }, '& summary:hover': { color: 'text.primary' } }}
+          >
+            <summary>
+              {t(`ai.tool.${s.tool}`)}
+              {given.length > 0 && ` · ${given.map(([, v]) => v).join(' · ')}`}
+            </summary>
+            <Box
+              component="pre"
+              sx={{ m: 0, mt: 0.5, p: 1, borderRadius: 1, bgcolor: 'action.hover', fontSize: 11.5, lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 220, overflowY: 'auto' }}
+            >
+              {`${s.tool}(${JSON.stringify(s.args)})`}
+              {s.result && `\n\n${s.result}`}
+            </Box>
+          </Box>
+        );
+      })}
+    </Stack>
   );
 }
 

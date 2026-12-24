@@ -5,16 +5,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Card } from './cards';
+import { isFollowUp } from './lookup';
 import { baseSession, dropSession, type LMMessage, type LMSession } from './nano';
-import { route, type ToolCall } from './router';
-import { runTool, searchWikipedia } from './tools';
+import { runTools, writeAnswer, type ToolCall } from './agent';
+import type { Step } from './tool';
+import { searchWikipedia } from './wiki';
 
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   streaming?: boolean;
-  call?: ToolCall;
+  steps?: Step[];
   card?: Card;
 }
 
@@ -31,7 +33,7 @@ const CHAT_PROMPT = [
   "You are Augur AI, the assistant in the user's new tab page. You run on the user's own computer (Gemini Nano).",
   'Be concise and plain: at most 3 short paragraphs unless asked for more. No emoji. Reply in the language the user wrote in.',
   'You cannot see web pages or live information. Never invent news, prices, dates or links; suggest a web search instead.',
-  'Only when asked what you can do, say that the app can: find open tabs, find pages from browsing history, web search, clean up old or duplicate tabs, group tabs by topic, save and reopen workspaces, recap today, quiz the user, and offer choices. Otherwise do not mention these, and never claim you did one of them.',
+  'Only when asked what you can do, say that the app can: find open tabs, find pages from browsing history, web search, clean up old or duplicate tabs, group tabs by topic, save and reopen workspaces, report how much time went where in any period, quiz the user, and offer choices. Otherwise do not mention these, and never claim you did one of them.',
 ].join(' ');
 
 const READER_PROMPT =
@@ -192,13 +194,24 @@ export function useAssistant() {
   const send = useCallback(
     (text: string, call?: ToolCall) =>
       turn(text.trim(), async (id, before, signal) => {
-        const previous = [...before].reverse().find((m) => m.role === 'assistant')?.call;
-        const chosen = call ?? (await route(text, previous, signal));
-        await patch(id, { call: chosen });
-        const result = await runTool(chosen, text, t, signal, (content, update) =>
-          patch(id, { content, card: update(current.current.find((m) => m.id === id)?.card) }),
-        );
-        if (result) return { content: result.text, ...(result.card && { card: result.card }) };
+        const card = () => current.current.find((m) => m.id === id)?.card;
+        const steps = await runTools({
+          text,
+          call,
+          previous: [...before].reverse().find((m) => m.role === 'assistant')?.steps?.at(-1),
+          ctx: { t, signal, progress: (update) => patch(id, { card: update(card()) }) },
+          onStep: (steps, found) => patch(id, { steps, ...(found && { card: found }) }),
+        });
+        if (steps.length > 0) {
+          if (!steps.some((s) => s.result)) return {}; // the card says it all
+          const earlier = [...before].reverse().find((m) => m.role === 'user')?.content;
+          const content = await writeAnswer(text, steps, isFollowUp(text) ? earlier : undefined, (session, input) =>
+            stream(session, input, id, signal),
+          );
+          if (content !== null) return { content };
+          // Wrong twice: the card has the right numbers, so let it speak.
+          return { content: card() ? '' : t('ai.failed') };
+        }
         const session = await chatSession(before);
         chatKnows = null;
         const content = await stream(session, text, id, signal);

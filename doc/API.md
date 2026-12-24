@@ -130,6 +130,17 @@ Response: { ok: true; kind: 'insights.today'; data: TodayRecap }
 
 Wrapper: `fetchTodayRecap()`. Used by `TodayRecap.tsx`. Refreshes every 60 s while the dashboard is mounted.
 
+### `insights.period`
+
+Time in view and page visits for any period, by site, day and hour. `domains` limits it to those sites. Time comes from the event log (`blur` segments); visits come from `chrome.history`, and from the log for anything older than its 90 days.
+
+```ts
+Request:  { kind: 'insights.period'; start: number; end: number; domains?: string[] }
+Response: { ok: true; kind: 'insights.period'; data: BrowsingStats }
+```
+
+Wrapper: `fetchBrowsingStats()`. Used by the assistant's `browsing_stats` tool.
+
 ## 5. Pins · 置顶
 
 ### `pins.rerank`
