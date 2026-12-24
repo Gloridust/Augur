@@ -52,6 +52,19 @@ export class TransitionModel {
     return this.state;
   }
 
+  forget(domains: Set<string>): void {
+    const kept = this.state.domains.flatMap((d, i) => (domains.has(d) ? [] : [i]));
+    const rows = (v: number[]) => kept.flatMap((i) => v.slice(i * DIM, (i + 1) * DIM));
+    this.state = {
+      ...this.state,
+      domains: kept.map((i) => this.state.domains[i]),
+      u: rows(this.state.u),
+      v: rows(this.state.v),
+      bias: kept.map((i) => this.state.bias[i]),
+    };
+    this.idx = new Map(this.state.domains.map((d, i) => [d, i]));
+  }
+
   private ensure(domain: string): number {
     const hit = this.idx.get(domain);
     if (hit !== undefined) return hit;

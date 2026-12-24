@@ -63,6 +63,15 @@ When the user opens **Augur AI** (the wand button in the nav) and sends their fi
 
 **Acting on tabs.** The on-device model picks a tool and fills in its arguments; Augur's own code runs it on this computer and hands the result back to the model, which writes the answer. That result can hold tab titles, sites you visited and how long you spent on them. It goes to the on-device model only. Nothing is closed, grouped or saved until you click on the card.
 
+**Deleting history.** Asked to, the assistant lists the pages or sites it found. Nothing is ticked for you, and deleting takes a second click. It is permanent, and covers:
+
+- Chrome's own history. With Chrome Sync on, Chrome removes the pages from your other devices too.
+- Augur's copies ([`forget.ts`](../src/background/forget.ts)): the event log, feedback, site statistics, address and topic memory, and the assistant's own conversation. A site with nothing left in the log is also taken out of the trained models.
+
+It does not touch pins, stash and workspaces, which you saved yourself, backups you exported earlier, or cookies and cache. Pages you delete in Chrome's own history page stay in Augur's log.
+
+"Anything private" is judged by the on-device model from page titles. It misses some and flags some wrongly, so check the list.
+
 The Prompt API is exposed as `window.LanguageModel`. Augur calls `LanguageModel.create()` and `session.promptStreaming()` — both of which route to Chrome's own on-device runtime. Augur does not (and cannot) route prompts to any cloud service.
 
 If the user's device cannot run Gemini Nano (insufficient disk, unsupported GPU), the assistant gracefully degrades and shows an explanation pointing at `chrome://on-device-internals`.
@@ -85,7 +94,7 @@ Declared in [`src/manifest.ts`](../src/manifest.ts):
 |---|---|---|
 | `tabs` | Read tab URL/title, query, create, update, remove | Tab wall, focus tracking, newtab redirect |
 | `tabGroups` | Read tab group titles + colors | Cleanup feature `isInNamedGroup`, optional grouping in workspaces |
-| `history` | Read browser history | One-time bootstrap on install (`chrome.history.search` + `getVisits`) |
+| `history` | Read browser history | One-time bootstrap on install (`chrome.history.search` + `getVisits`); search; Augur AI's answers about your browsing; deleting what you tick (`deleteUrl`, `deleteRange`) |
 | `topSites` | Read top sites list | Cold-start fallback in suggestions |
 | `sessions` | Read recently closed sessions | Reserved for future "restore recent" UX (not yet wired up) |
 | `storage` | Use `chrome.storage.session` / `local` | Runtime state, AI chat sync |

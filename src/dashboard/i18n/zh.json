@@ -203,7 +203,7 @@
       "tip1": "约 4 GB 的模型正从硬盘读进内存，载入后回答只要一两秒。",
       "tip2": "可以先把问题打好发出来，载入完马上回答。",
       "tip3": "忘了网址也没关系，说「上周看的那篇讲 WebGPU 的文章」就能找。",
-      "tip4": "清理标签前一定会列出来让你选，不会自己关。",
+      "tip4": "清理标签、删除记录前一定会列出来让你选，不会自己动手。",
       "tip5": "想复习？说「考考我」加上主题。"
     },
     "quick": {
@@ -230,7 +230,8 @@
       "quiz": "正在出题…",
       "choices": "正在想选项…",
       "browsing_stats": "正在统计…",
-      "answer": "正在组织回答…"
+      "answer": "正在组织回答…",
+      "delete_history": "正在找要删除的记录…"
     },
     "topics": {
       "work": "工作",
@@ -288,7 +289,21 @@
       "picked": "我选「{{option}}」，说说看",
       "pages": "个网页",
       "pageCount_one": "{{count}} 页",
-      "pageCount_other": "{{count}} 页"
+      "pageCount_other": "{{count}} 页",
+      "delete_one": "删除 {{count}} 个网页",
+      "delete_other": "删除 {{count}} 个网页",
+      "deleteNone": "删除",
+      "deleteSure_one": "从 Chrome 和 Augur 里永久删除这 {{count}} 个网页，包括以前每一次访问。不能撤销。",
+      "deleteSure_other": "从 Chrome 和 Augur 里永久删除这 {{count}} 个网页，包括以前每一次访问。不能撤销。",
+      "deleteSurePeriod_one": "从 Chrome 和 Augur 里永久删除 {{count}} 个网页在这段时间的访问。不能撤销。",
+      "deleteSurePeriod_other": "从 Chrome 和 Augur 里永久删除 {{count}} 个网页在这段时间的访问。不能撤销。",
+      "deleteNow": "永久删除",
+      "cancel": "取消",
+      "deleted_one": "已从 Chrome 和 Augur 里删除 {{count}} 个网页的记录",
+      "deleted_other": "已从 Chrome 和 Augur 里删除 {{count}} 个网页的记录",
+      "deleteFailed": "没有删除成功，请再试一次。",
+      "addresses_one": "{{count}} 个网址",
+      "addresses_other": "{{count}} 个网址"
     },
     "tool": {
       "find_tab": "查找标签页",
@@ -300,8 +315,10 @@
       "open_workspace": "查找工作区",
       "browsing_stats": "查询浏览数据",
       "quiz": "出题",
-      "choices": "列选项"
-    }
+      "choices": "列选项",
+      "delete_history": "查找要删除的记录"
+    },
+    "redacted": "这里提到的网页已从历史记录里删除。"
   },
   "actions": {
     "settings": "设置",

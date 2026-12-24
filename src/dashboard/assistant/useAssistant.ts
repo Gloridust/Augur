@@ -5,7 +5,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Card } from './cards';
-import { isFollowUp } from './lookup';
+import { pageKey } from '../../shared/db';
+import type { Forget } from '../../shared/types';
+import { isFollowUp, type PageHit } from './lookup';
 import { baseSession, dropSession, type LMMessage, type LMSession } from './nano';
 import { runTools, writeAnswer, type ToolCall } from './agent';
 import type { Step } from './tool';
@@ -33,7 +35,8 @@ const CHAT_PROMPT = [
   "You are Augur AI, the assistant in the user's new tab page. You run on the user's own computer (Gemini Nano).",
   'Be concise and plain: at most 3 short paragraphs unless asked for more. No emoji. Reply in the language the user wrote in.',
   'You cannot see web pages or live information. Never invent news, prices, dates or links; suggest a web search instead.',
-  'Only when asked what you can do, say that the app can: find open tabs, find pages from browsing history, web search, clean up old or duplicate tabs, group tabs by topic, save and reopen workspaces, report how much time went where in any period, quiz the user, and offer choices. Otherwise do not mention these, and never claim you did one of them.',
+  "You cannot clear cookies, cache or saved passwords; Chrome does that at chrome://settings/clearBrowserData.",
+  'Only when asked what you can do, say that the app can: find open tabs, find pages from browsing history, web search, clean up old or duplicate tabs, group tabs by topic, save and reopen workspaces, report how much time went where in any period, delete browsing history, quiz the user, and offer choices. Otherwise do not mention these, and never claim you did one of them.',
 ].join(' ');
 
 const READER_PROMPT =
@@ -64,6 +67,30 @@ async function chatSession(history: ChatMessage[]): Promise<LMSession> {
     .filter((m) => m.content.trim())
     .map((m) => ({ role: m.role, content: m.content.slice(0, HISTORY_CHARS) }));
   return baseSession('chat', [{ role: 'system', content: CHAT_PROMPT }, ...past]);
+}
+
+const lastShown = (messages: ChatMessage[]): PageHit[] => {
+  const card = [...messages].reverse().find((m) => m.card?.kind === 'pages')?.card;
+  return card?.kind === 'pages' ? card.items : [];
+};
+
+// The conversation is a copy too. Answers that named something now deleted
+// go, along with the tool results they were written from.
+export function redact(messages: ChatMessage[], what: Forget, placeholder: string): ChatMessage[] {
+  const urls = new Set(what.pages?.map((p) => p.url));
+  const keys = new Set(what.pages?.map((p) => pageKey(p.url, p.title)).filter(Boolean));
+  const { sites, start = 0, end = Infinity } = what;
+  const hit = (p: { url?: string; domain: string; title: string; ts?: number }) =>
+    what.pages
+      ? urls.has(p.url ?? '') || keys.has(pageKey(p.domain, p.title))
+      : (!sites || sites.includes(p.domain)) && (p.ts === undefined || (p.ts >= start && p.ts < end));
+  const names = (card: Card | undefined): boolean => {
+    if (card?.kind === 'pages') return card.items.some(hit);
+    if (card?.kind === 'forget') return card.rows.some((r) => hit(r) || !!r.urls?.some((url) => urls.has(url)));
+    if (card?.kind === 'stats') return card.start < end && card.end > start && !what.pages && (!sites || card.rows.some((r) => sites.includes(r.label)));
+    return false;
+  };
+  return messages.map((m) => (names(m.card) ? { id: m.id, role: m.role, content: placeholder } : m));
 }
 
 export function useAssistant() {
@@ -199,7 +226,7 @@ export function useAssistant() {
           text,
           call,
           previous: [...before].reverse().find((m) => m.role === 'assistant')?.steps?.at(-1),
-          ctx: { t, signal, progress: (update) => patch(id, { card: update(card()) }) },
+          ctx: { t, signal, shown: lastShown(before), progress: (update) => patch(id, { card: update(card()) }) },
           onStep: (steps, found) => patch(id, { steps, ...(found && { card: found }) }),
         });
         if (steps.length > 0) {
@@ -264,8 +291,18 @@ export function useAssistant() {
     await write({ [KEY_MESSAGES]: [], [KEY_ACTIVITY]: null });
   }, [show]);
 
+  const forgotten = useCallback(
+    async (id: string, what: Forget, count: number) => {
+      dropSession('chat'); // it has read the old messages
+      chatKnows = null;
+      const done: Card = { kind: 'forget', rows: [], all: false, deleted: count };
+      await save(redact(current.current, what, t('ai.redacted')).map((m) => (m.id === id ? { id, role: m.role, content: '', card: done } : m)));
+    },
+    [save, t],
+  );
+
   const setCard = useCallback((id: string, card: Card) => patch(id, { card }), [patch]);
 
-  return { messages, busy: messages.some((m) => m.streaming), send, stop, clear, setCard, readWikipedia };
+  return { messages, busy: messages.some((m) => m.streaming), send, stop, clear, setCard, forgotten, readWikipedia };
 }
 export type Assistant = ReturnType<typeof useAssistant>;

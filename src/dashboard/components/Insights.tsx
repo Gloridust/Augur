@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Box, Skeleton, Stack, Typography } from '@mui/material';
 import type { InsightsBundle } from '../../ml/insights';
 import { fetchInsights } from '../api/recommendations';
+import { onForgotten } from '../liveRefresh';
 import { clipSx } from './ui';
 
 export function Insights() {
@@ -11,11 +12,15 @@ export function Insights() {
 
   useEffect(() => {
     let cancelled = false;
-    void fetchInsights().then((d) => {
-      if (!cancelled) setData(d);
-    });
+    const load = () =>
+      void fetchInsights().then((d) => {
+        if (!cancelled) setData(d);
+      });
+    load();
+    const off = onForgotten(load);
     return () => {
       cancelled = true;
+      off();
     };
   }, []);
 

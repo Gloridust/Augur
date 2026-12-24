@@ -1,5 +1,6 @@
 import { db } from '../shared/db';
 import { markDirty } from './flush';
+import type { TabEvent } from '../shared/types';
 import { lazy } from './lazy';
 import { embedText, pageText, textCosine, TEXT_DIM } from './textembed';
 
@@ -78,6 +79,17 @@ export function applyDomainText(
     cur.n = n;
   }
   s.updatedAt = now;
+}
+
+// After pages were deleted from the log: what these sites are about, from the
+// events that are left.
+export async function relearnDomainText(domains: Set<string>, events: TabEvent[]): Promise<void> {
+  const s = await loadDomainText();
+  for (const d of domains) delete s.byDomain[d];
+  for (const e of events) {
+    if ((e.type === 'open' || e.type === 'navigate') && e.domain && domains.has(e.domain)) applyDomainText(s, e.domain, e.title, e.url, e.ts);
+  }
+  await db.kv.put({ key: KV_KEY, value: s, updatedAt: s.updatedAt });
 }
 
 export async function pruneDomainText(now: number): Promise<void> {

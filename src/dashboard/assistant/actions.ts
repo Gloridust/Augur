@@ -2,10 +2,11 @@
 // every open dashboard, so each action re-checks the tabs it is about to
 // touch: a tab that navigated elsewhere since is left alone.
 import { extractDomain } from '../../shared/db';
-import { logUiEvent, reportCleanupFeedback, stashItems } from '../api/recommendations';
+import type { Forget } from '../../shared/types';
+import { forgetHistory, logUiEvent, reportCleanupFeedback, stashItems } from '../api/recommendations';
 import { notifyStashChanged } from '../components/StashSection';
 import { closeTabs } from '../hooks/useTabs';
-import type { TabRow, Topic } from './cards';
+import type { Card, ForgetRow, TabRow, Topic } from './cards';
 
 async function stillThere(rows: TabRow[]): Promise<TabRow[]> {
   const now = new Map((await chrome.tabs.query({})).map((t) => [t.id, t.url]));
@@ -32,6 +33,21 @@ export async function cleanRows(picked: TabRow[], action: 'closed' | 'stashed'):
 
 export async function reopen(rows: TabRow[]): Promise<void> {
   for (const r of rows) await chrome.tabs.create({ url: r.url, active: false });
+}
+
+// For good, from Chrome and from Augur's own log. Everything a period had is
+// deleted by time, which also gets what the list leaves out (local files).
+export async function forgetRows(card: Extract<Card, { kind: 'forget' }>, rows: ForgetRow[]): Promise<Forget> {
+  const { start, end } = card;
+  const what: Forget = rows[0].urls
+    ? { pages: rows.flatMap((r) => r.urls!.map((url) => ({ url, title: r.title }))) }
+    : card.all && rows.length === card.rows.length && start !== undefined
+      ? { start, end }
+      : { sites: rows.map((r) => r.domain), start, end };
+  await forgetHistory(what);
+  // Suggestions shown lately are remembered by address.
+  localStorage.removeItem('augur:oracleRecentlyShown');
+  return what;
 }
 
 const COLORS: Record<Topic, chrome.tabGroups.ColorEnum> = {

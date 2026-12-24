@@ -1,12 +1,13 @@
 // The assistant's tools. Each reads the browser and hands back what it found:
 // `content` for the model to answer from, and a card for the user. Nothing
-// here changes anything — closing, stashing, grouping and saving happen in
-// ./actions, and only from a click on the card.
+// here changes anything — closing, stashing, grouping, saving and deleting
+// happen in ./actions, and only from a click on the card.
 import { extractDomain } from '../../shared/db';
 import { fetchCleanupSweep, listWorkspaces } from '../api/recommendations';
 import { isCleanupSuppressed } from '../cleanupSuppression';
 import { isDashboardTab } from '../hooks/useTabs';
 import { TOPICS, type QuizQuestion, type TabRow, type Topic } from './cards';
+import { deleteHistoryTool } from './forget';
 import { findPages, findTabs, isFollowUp, MIN_RELEVANCE, pickSites, relevance, type PageHit } from './lookup';
 import { ask, taskSession } from './nano';
 import { dayText, PERIOD_GUIDE, PERIOD_PROPERTIES, rangeText, resolvePeriod } from './period';
@@ -128,7 +129,7 @@ export function searchQuery(text: string, fromModel: string): string {
 
 const cleanTabs: Tool = {
   name: 'clean_tabs',
-  description: 'close, clean up or list old, unused or duplicate tabs.',
+  description: 'close, clean up or list old, unused or duplicate open tabs.',
   final: true,
   async execute(_args, { t }) {
     const [sweep, tabs] = await Promise.all([fetchCleanupSweep(), openTabs()]);
@@ -388,6 +389,7 @@ export const TOOLS: Tool[] = [
   saveWorkspace,
   openWorkspace,
   browsingStatsTool as unknown as Tool,
+  deleteHistoryTool as unknown as Tool,
   quiz,
   choices,
 ];

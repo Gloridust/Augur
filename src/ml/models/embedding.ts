@@ -53,6 +53,19 @@ export class SkipGramEmbedding {
     return this.state;
   }
 
+  forget(domains: Set<string>): void {
+    const { dim } = this.state;
+    const kept = this.state.domains.flatMap((d, i) => (domains.has(d) ? [] : [i]));
+    const rows = (v: number[]) => kept.flatMap((i) => v.slice(i * dim, (i + 1) * dim));
+    this.state = {
+      ...this.state,
+      domains: kept.map((i) => this.state.domains[i]),
+      inVectors: rows(this.state.inVectors),
+      outVectors: rows(this.state.outVectors),
+    };
+    this.indexCache = new Map(this.state.domains.map((d, i) => [d, i]));
+  }
+
   vocabSize(): number {
     return this.state.domains.length;
   }

@@ -209,7 +209,7 @@
       "tip1": "About 4 GB is moving from disk into memory. After that, answers take a second or two.",
       "tip2": "Go ahead and send your question. It's answered the moment loading ends.",
       "tip3": "Forgot the address? Try \"the WebGPU article I read last week\".",
-      "tip4": "Tabs are only closed after you tick them. Never on their own.",
+      "tip4": "Nothing is closed or deleted until you tick it. Never on its own.",
       "tip5": "Want to revise? Say \"quiz me on\" and a topic."
     },
     "quick": {
@@ -236,7 +236,8 @@
       "quiz": "Writing questions…",
       "choices": "Thinking of options…",
       "browsing_stats": "Adding it up…",
-      "answer": "Writing the answer…"
+      "answer": "Writing the answer…",
+      "delete_history": "Looking for what to delete…"
     },
     "topics": {
       "work": "Work",
@@ -294,7 +295,21 @@
       "picked": "I'll go with \"{{option}}\". Tell me more",
       "pages": "pages",
       "pageCount_one": "{{count}} page",
-      "pageCount_other": "{{count}} pages"
+      "pageCount_other": "{{count}} pages",
+      "delete_one": "Delete {{count}} page",
+      "delete_other": "Delete {{count}} pages",
+      "deleteNone": "Delete",
+      "deleteSure_one": "Permanently delete this page from Chrome and Augur, including every earlier visit. This can't be undone.",
+      "deleteSure_other": "Permanently delete these {{count}} pages from Chrome and Augur, including every earlier visit. This can't be undone.",
+      "deleteSurePeriod_one": "Permanently delete visits to {{count}} page in this period from Chrome and Augur. This can't be undone.",
+      "deleteSurePeriod_other": "Permanently delete visits to {{count}} pages in this period from Chrome and Augur. This can't be undone.",
+      "deleteNow": "Delete for good",
+      "cancel": "Cancel",
+      "deleted_one": "Deleted {{count}} page from Chrome and Augur",
+      "deleted_other": "Deleted {{count}} pages from Chrome and Augur",
+      "deleteFailed": "Nothing was deleted. Try again.",
+      "addresses_one": "{{count}} address",
+      "addresses_other": "{{count}} addresses"
     },
     "tool": {
       "find_tab": "Looked through tabs",
@@ -306,8 +321,10 @@
       "open_workspace": "Looked for workspaces",
       "browsing_stats": "Looked up browsing data",
       "quiz": "Wrote questions",
-      "choices": "Thought of options"
-    }
+      "choices": "Thought of options",
+      "delete_history": "Looked for records to delete"
+    },
+    "redacted": "The pages mentioned here have been deleted from history."
   },
   "pins": {
     "heading": "PINNED",

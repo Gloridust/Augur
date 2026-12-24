@@ -2,6 +2,7 @@
 // it, what the model fills in, and the code that runs. The loop in ./agent
 // knows nothing about any particular tool.
 import type { Card } from './cards';
+import type { PageHit } from './lookup';
 
 export type Translate = (key: string, opts?: Record<string, unknown>) => string;
 export type Args = Record<string, string | number>;
@@ -10,6 +11,7 @@ export interface ToolContext {
   text: string; // the user's message
   t: Translate;
   signal: AbortSignal;
+  shown: PageHit[]; // the pages last listed in this conversation: "these"
   // Shows part of a slow result early. `update` gets the card as it is now,
   // since the user may already have clicked on it.
   progress(update: (card: Card | undefined) => Card): Promise<void>;
@@ -30,6 +32,8 @@ export interface Tool<A extends Args = Args> {
   // Arguments beyond the search words picked along with the tool (`query`):
   // a flat JSON schema, with the instructions for filling it in.
   parameters?: { properties: Record<string, object>; required: string[]; guide: string; examples: Array<[string, Args]> };
+  // What the arguments depend on besides the message.
+  context?(ctx: { shown: PageHit[] }): string;
   // Has no use for search words.
   noQuery?: boolean;
   // Tools that can take this one's result further. The model decides whether

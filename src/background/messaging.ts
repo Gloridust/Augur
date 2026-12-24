@@ -56,6 +56,8 @@ import {
 } from '../ml/workspaces';
 import { extractDomain } from '../shared/db';
 import type { RpcRequest, RpcResponse } from '../shared/rpc';
+import { forget } from './forget';
+import { enqueue } from './queue';
 
 // Log a product-surface event directly to db.events. Used by RPC handlers
 // that mutate user state (pin add, stash, workspace save, etc.) so future
@@ -332,6 +334,14 @@ async function handle(req: RpcRequest): Promise<RpcResponse> {
       case 'insights.period': {
         const data = await browsingStats(req.start, req.end, req.domains);
         return { ok: true, kind: 'insights.period', data };
+      }
+      case 'history.forget': {
+        // In the queue: an event logged halfway through would bring back
+        // what is being deleted. The queue swallows errors; this one matters.
+        let failed: unknown;
+        const data = await enqueue('history.forget', () => forget(req.what).catch((err) => void (failed = err)));
+        if (!data) throw failed ?? new Error('not deleted');
+        return { ok: true, kind: 'history.forget', data };
       }
       case 'pins.rerank': {
         const ctx = await buildContext();

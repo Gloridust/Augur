@@ -2,7 +2,7 @@
 import i18next from 'i18next';
 import type { Args } from './tool';
 
-const PERIODS = ['any', 'today', 'yesterday', 'day_before_yesterday', 'n_days_ago', 'this_week', 'last_week', 'this_month', 'last_month', 'last_n_days', 'dates'] as const;
+const PERIODS = ['any', 'today', 'yesterday', 'day_before_yesterday', 'n_days_ago', 'this_week', 'last_week', 'this_month', 'last_month', 'last_n_days', 'last_n_hours', 'dates'] as const;
 
 export const PERIOD_PROPERTIES = {
   period: { type: 'string', enum: PERIODS },
@@ -17,6 +17,7 @@ export const PERIOD_GUIDE = `period: the time the message is about.
 - n_days_ago: one single day further back; needs n
 - this_week (这周), last_week (上周), this_month (这个月), last_month (上个月)
 - last_n_days: a stretch of days up to today (最近两周, past 10 days); needs n
+- last_n_hours: the past hour or hours (过去一小时, last 3 hours); needs n
 - dates: a named month, date or range (10 月, 3 May); needs from and to as YYYY-MM-DD, the most recent ones not in the future
 n, from, to: leave them out unless the period needs them.`;
 
@@ -57,6 +58,8 @@ export function resolvePeriod(args: Args, now = Date.now()): Range | null {
       return { start: midnight(y, m - 1, 1), end: midnight(y, m, 1) };
     case 'last_n_days':
       return { start: midnight(y, m, day - n + 1), end: now };
+    case 'last_n_hours':
+      return { start: now - n * 3_600_000, end: now };
     case 'dates': {
       const from = parseDay(args.from);
       const to = parseDay(args.to) ?? from;

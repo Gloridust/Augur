@@ -50,6 +50,8 @@ query: 1-4 search keywords in the user's language, without filler words; "" when
   ...shot('sort my tabs by topic', { tool: 'group_tabs', query: '' }),
   ...shot('把这些标签存成「论文」', { tool: 'save_workspace', query: '论文' }),
   ...shot('我今天都在看什么', { tool: 'browsing_stats', query: '' }),
+  ...shot('删除我昨天的历史记录', { tool: 'delete_history', query: '' }),
+  ...shot('把知乎的浏览记录都清了', { tool: 'delete_history', query: '知乎' }),
   ...shot('考考我世界地理', { tool: 'quiz', query: '世界地理' }),
   ...shot('晚饭不知道吃什么，给我几个选项', { tool: 'choices', query: '晚饭吃什么' }),
   ...shot('帮我把这句话翻译成英文：早安', { tool: 'chat', query: '' }),
@@ -111,11 +113,12 @@ async function argsSession(tool: Tool): Promise<LMSession | null> {
   );
 }
 
-export async function fillArgs(tool: Tool, text: string, previous?: Args, signal?: AbortSignal): Promise<Args> {
+export async function fillArgs(tool: Tool, text: string, previous?: Args, signal?: AbortSignal, context = ''): Promise<Args> {
   const session = await argsSession(tool);
   if (!session) return {};
   const { properties, required } = tool.parameters!;
-  const input = previous && isFollowUp(text) ? `(Previous arguments: ${json(previous)}. Keep what the message does not change.)\n${text}` : text;
+  const before = previous && isFollowUp(text) ? `(Previous arguments: ${json(previous)}. Keep what the message does not change.)` : '';
+  const input = [before, context, text].filter(Boolean).join('\n');
   return decide<Args>(session, input.slice(0, 1500), object(properties, required), signal);
 }
 
@@ -168,7 +171,7 @@ export async function runTools({ text, call, previous, ctx, onStep }: AgentRun):
     const tool = toolNamed(next.tool);
     if (!tool) break;
     const same = previous?.tool === tool.name ? previous.args : undefined;
-    const args: Args = { ...(!tool.noQuery && { query: next.query }), ...(next.args ?? (await fillArgs(tool, text, same, signal))) };
+    const args: Args = { ...(!tool.noQuery && { query: next.query }), ...(next.args ?? (await fillArgs(tool, text, same, signal, tool.context?.(ctx)))) };
     const step: Step = { tool: tool.name, args };
     await onStep([...steps, step]);
     const { content, card, empty } = await tool.execute({ query: '', ...args }, { ...ctx, text });

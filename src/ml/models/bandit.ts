@@ -30,6 +30,11 @@ export class BetaBandit {
     return this.state;
   }
 
+  // Arms are named `domain` or `domain|reason`.
+  forget(domains: Set<string>): void {
+    for (const id of Object.keys(this.state.arms)) if (domains.has(id.split('|')[0])) delete this.state.arms[id];
+  }
+
   private getArm(id: string): BanditArm {
     let arm = this.state.arms[id];
     if (!arm) {

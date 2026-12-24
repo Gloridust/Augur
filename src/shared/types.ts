@@ -402,6 +402,17 @@ export interface TodayRecap {
   busiestHour?: { hour: number };
 }
 
+// What to delete from history. `pages`: every visit to them, whenever.
+// Otherwise everything between start and end, or only what was on `sites`.
+export interface Forget {
+  pages?: Array<{ url: string; title?: string }>;
+  sites?: string[];
+  start?: number;
+  end?: number;
+}
+// storage.session: when something was last deleted from history.
+export const FORGOTTEN_KEY = 'augur:forgottenAt';
+
 export interface BrowsingStats {
   start: number;
   end: number;

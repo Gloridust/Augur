@@ -34,6 +34,16 @@ export interface StatsCard {
   rows: Array<{ label: string; focusMs: number; visits: number }>;
 }
 
+// A page (its addresses in `urls`) or, without them, a whole site.
+export interface ForgetRow {
+  key: string;
+  title: string;
+  domain: string;
+  ts?: number;
+  urls?: string[];
+  count: number; // addresses, or pages on the site
+}
+
 export type Card =
   | { kind: 'pages'; source: 'tabs' | 'history'; items: PageHit[] }
   | { kind: 'search'; query: string; wiki?: 'loading' | 'done' | 'none' }
@@ -41,6 +51,9 @@ export type Card =
   | { kind: 'groups'; groups: Array<{ topic: Topic; tabs: TabRow[] }>; result?: { groupIds: number[]; tabIds: number[]; undone?: boolean } }
   | { kind: 'saveWorkspace'; name: string; count: number; saved?: boolean }
   | { kind: 'workspaces'; items: Array<{ id: number; name: string; count: number; domains: string[] }> }
+  // Sites: only what was visited between start and end, if given. `all`: the
+  // rows are everything there is.
+  | { kind: 'forget'; rows: ForgetRow[]; all: boolean; start?: number; end?: number; deleted?: number }
   | StatsCard
   | { kind: 'quiz'; topic: string; questions: QuizQuestion[] }
   | { kind: 'choices'; options: string[]; picked?: string }

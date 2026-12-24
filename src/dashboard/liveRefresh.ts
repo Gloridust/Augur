@@ -14,7 +14,7 @@
 //   - polls pause while hidden;
 //   - surfaces that need the same RPC share one in-flight result.
 
-import type { OpenCandidate } from '../shared/types';
+import { FORGOTTEN_KEY, type OpenCandidate } from '../shared/types';
 import { fetchOpenRecommendations } from './api/recommendations';
 
 export type TabEventName =
@@ -25,6 +25,16 @@ export type TabEventName =
   | 'activated'
   | 'attached'
   | 'detached';
+
+// Pages were deleted from history: whatever shows any must look again.
+export function onForgotten(fn: () => void): () => void {
+  const listener = (changes: Record<string, unknown>, area: string) => {
+    if (area === 'session' && FORGOTTEN_KEY in changes) fn();
+  };
+  const changed = typeof chrome !== 'undefined' ? chrome.storage?.onChanged : undefined;
+  changed?.addListener(listener);
+  return () => changed?.removeListener(listener);
+}
 
 function isVisible(): boolean {
   return typeof document === 'undefined' || document.visibilityState === 'visible';
@@ -92,6 +102,7 @@ export function onTabActivity(
       ? addTabListener(name, onUpdated as unknown as () => void)
       : addTabListener(name, trigger),
   );
+  offs.push(onForgotten(trigger));
   document.addEventListener('visibilitychange', onVisibility);
   return () => {
     offs.forEach((off) => off());
@@ -113,8 +124,10 @@ export function visiblePoll(fn: () => void, intervalMs: number): () => void {
   const onVisibility = () => {
     if (isVisible() && Date.now() - last >= intervalMs) tick();
   };
+  const off = onForgotten(tick);
   document.addEventListener('visibilitychange', onVisibility);
   return () => {
+    off();
     window.clearInterval(handle);
     document.removeEventListener('visibilitychange', onVisibility);
   };

@@ -3,6 +3,7 @@ import type {
   CleanupFeatures,
   CleanupSweep,
   DataSummary,
+  Forget,
   OpenCandidate,
   RecommendFeatures,
   StashedTab,
@@ -81,6 +82,10 @@ export async function reportOpenFeedback(
 
 export async function rebuildAggregates(): Promise<void> {
   await callRpc({ kind: 'aggregate.rebuild' });
+}
+
+export async function forgetHistory(what: Forget): Promise<void> {
+  await callRpc({ kind: 'history.forget', what });
 }
 
 export async function openUrlViaSw(url: string): Promise<void> {

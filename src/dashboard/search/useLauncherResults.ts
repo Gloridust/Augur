@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { extractDomain } from '../../shared/db';
 import { usePins } from '../hooks/usePins';
 import { useTabs } from '../hooks/useTabs';
+import { onForgotten } from '../liveRefresh';
 import { matchScore } from './match';
 
 export interface LauncherHit {
@@ -47,6 +48,14 @@ export function useLauncherResults(query: string, active: boolean): LauncherHit[
     requested.current = true;
     void loadHistory().then(setHistory);
   }, [active]);
+  useEffect(
+    () =>
+      onForgotten(() => {
+        historyCache = null;
+        if (requested.current) void loadHistory().then(setHistory);
+      }),
+    [],
+  );
 
   return useMemo(() => {
     const q = query.trim();

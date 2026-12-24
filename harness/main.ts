@@ -82,8 +82,35 @@ chrome.history.search = async (q: { startTime?: number; endTime?: number }) =>
 chrome.history.getVisits = async ({ url }: { url: string }) =>
   (visits.get(url) ?? []).map((visitTime) => ({ visitTime, transition: 'link', isLocal: true }));
 
+const dropVisits = (gone: (url: string, ts: number) => boolean) => {
+  for (const [url, list] of visits) {
+    const left = list.filter((ts) => !gone(url, ts));
+    if (left.length) visits.set(url, left);
+    else visits.delete(url);
+  }
+  pages.splice(0, pages.length, ...pages.filter((p) => visits.has(p.url)));
+};
+chrome.history.deleteUrl = async ({ url }: { url: string }) => dropVisits((u) => u === url);
+chrome.history.deleteRange = async ({ startTime, endTime }: { startTime: number; endTime: number }) =>
+  dropVisits((_u, ts) => ts >= startTime && ts < endTime);
+
 const HOUR = 3_600_000;
 const now = Date.now();
+// ?private: pages somebody may want gone, one under several addresses.
+if (location.search.includes('private')) {
+  const add = (url: string, title: string, h: number) => {
+    pages.push({ url, title, visitCount: 1, lastVisitTime: now - h * HOUR });
+    visits.set(url, [now - h * HOUR]);
+  };
+  const tweet = 'Leo（在新加坡） on X: "第三次约会还是没有心动的感觉，要不要继续？" / X';
+  add('https://x.com/leo/status/101', tweet, 5);
+  add('https://x.com/leo/status/101?s=20', `(2) ${tweet}`, 5.1);
+  add('https://x.com/leo/status/101/photo/1', tweet, 5.2);
+  add('https://x.com/home', '(2) Home / X', 5.3);
+  add('https://www.zhihu.com/question/88', '长期失眠焦虑要不要看精神科？ - 知乎', 28);
+  add('https://www.moneysense.gov.sg/debt', 'What to do if you cannot repay your debts', 50);
+  add('https://www.zhihu.com/question/2', 'TypeScript 类型体操有什么用？ - 知乎', 29);
+}
 const dash = chrome.runtime.getURL('src/dashboard/index.html');
 const open: Array<[number, number, string, string, number]> = [
   // id, window, url, title, last used (h ago)

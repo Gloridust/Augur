@@ -118,6 +118,16 @@ export async function findDuplicateEventIds(
 
 export const db = new ChromeHomepageDB();
 
+// Same page, whatever its address: a tweet opened from the feed, with tracking
+// parameters, or as a photo. '' when there is no title to go by.
+export function pageKey(urlOrDomain: string | undefined, title: string | undefined): string {
+  // "(3) Inbox": the unread count comes and goes.
+  const name = (title ?? '').replace(/^\(\d+\+?\)\s*/, '').trim();
+  if (!name || /^https?:/.test(name)) return '';
+  const domain = urlOrDomain?.includes('://') ? extractDomain(urlOrDomain) : (urlOrDomain ?? '');
+  return `${domain}|${name}`;
+}
+
 export function extractDomain(url: string | undefined): string {
   if (!url) return '';
   try {

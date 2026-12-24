@@ -307,9 +307,9 @@ CWS 对每一个非默认权限都要求一段说明。**Chrome 商店表单只�
 
 **English (paste into CWS):**
 
-> Required for one-time seeding of the on-device prediction model from the user's existing browser history on first install. Without this, the model would need weeks of live use to reach useful accuracy. The user can re-seed manually via Settings → Data → "Re-seed from browser history". History is never transmitted off-device.
+> Required for one-time seeding of the on-device prediction model from the user's existing browser history on first install. Without this, the model would need weeks of live use to reach useful accuracy. The user can re-seed manually via Settings → Data → "Re-seed from browser history". The permission is also used when the user searches their history from the dashboard, and when they ask the on-device assistant to delete pages: the pages are listed, the user ticks and confirms, and they are removed from Chrome's history and from Augur's log. History is never transmitted off-device.
 
-**中文释义**：首次安装时一次性把浏览器历史导入 Augur 的本地事件日志，作为预测模型的冷启动数据。否则模型需要几周才能积累出有用的准确度。用户可在 设置→数据 里手动重新导入。**历史数据永远不离开本机。**
+**中文释义**：首次安装时一次性把浏览器历史导入 Augur 的本地事件日志，作为预测模型的冷启动数据。否则模型需要几周才能积累出有用的准确度。用户可在 设置→数据 里手动重新导入。在 dashboard 里搜索历史、以及用户要求 AI 助手删除记录时也会用到（列出 → 用户勾选并确认 → 从 Chrome 历史和 Augur 日志里删除）。**历史数据永远不离开本机。**
 
 ### `topSites`
 

@@ -285,6 +285,34 @@ try {
   // Not "> 0": nobody touching the computer counts as idle, and logs 0.
   check('insights.period adds up the logged time in view, in under 3 s', stats.focusMs === stats.logged && stats.ms < 3000, JSON.stringify(stats));
 
+  // Deleting history, in Chrome itself and in Augur's log.
+  const gone = await evaluate(dS, `(async () => {
+    const rpc = (what) => new Promise((res) => chrome.runtime.sendMessage({ kind: 'history.forget', what }, res));
+    const left = async (part) => (await chrome.history.search({ text: '', startTime: 0, maxResults: 10000 })).filter((h) => h.url.includes(part)).length;
+    const logged = (part) => new Promise((res) => { const q = indexedDB.open('augur'); q.onsuccess = () => { const g = q.result.transaction('events').objectStore('events').getAll(); g.onsuccess = () => res(g.result.filter((e) => JSON.stringify(e).includes(part)).length); }; });
+    const visits = async (url) => (await chrome.history.getVisits({ url })).length;
+    const out = { before: [await left('site1.example'), await logged('stackoverflow.localhost')] };
+    const ok = [];
+    ok.push((await rpc({ pages: [{ url: 'https://site1.example/p1', title: '' }] })).ok);
+    out.page = [await visits('https://site1.example/p1'), await left('site1.example')];
+    // One visit of two: only the one inside the period goes.
+    const twice = 'https://site2.example/p2';
+    await new Promise((r) => setTimeout(r, 1100));
+    const from = Date.now();
+    await chrome.history.addUrl({ url: twice });
+    out.visits = [await visits(twice)];
+    ok.push((await rpc({ sites: ['site2.example'], start: from, end: Date.now() + 1000 })).ok);
+    out.visits.push(await visits(twice));
+    out.others = await left('site2.example');
+    ok.push((await rpc({ sites: ['stackoverflow.localhost'] })).ok);
+    out.site = [await left('stackoverflow.localhost'), await logged('stackoverflow.localhost'), await logged('github.localhost')];
+    out.ok = ok;
+    return out;
+  })()`);
+  check('history.forget deletes a page and nothing next to it', gone.before[0] === 75 && gone.page[0] === 0 && gone.page[1] === 74, JSON.stringify(gone));
+  check('history.forget deletes one visit inside a period', gone.visits[0] === 2 && gone.visits[1] === 1 && gone.others === 75, JSON.stringify(gone.visits));
+  check('history.forget deletes a site from Chrome and the log', gone.ok.every(Boolean) && gone.before[1] > 0 && gone.site[0] === 0 && gone.site[1] === 0 && gone.site[2] > 0, JSON.stringify(gone.site));
+
   // ── 6. Export + debug bundle through the real Settings UI ────────────
   await send('Runtime.enable', {}, dS);
   const ui = await evaluate(dS, `(async () => {

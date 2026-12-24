@@ -140,9 +140,17 @@ const PICK_SITES: LMMessage[] = [
   { role: 'assistant', content: '{"sites":[]}' },
 ];
 
+// Sites the words name, when that is all they do: "知乎 B站", not "知乎 签证".
+export function sitesNamed(query: string, domains: string[]): string[] {
+  const words = terms(query).map((t) => domains.filter((d) => relevance(t, { url: `https://${d}/` }) >= 0.5));
+  return words.every((sites) => sites.length > 0) ? [...new Set(words.flat())] : [];
+}
+
 export async function pickSites(wanted: string, domains: string[], signal?: AbortSignal): Promise<string[]> {
   const named = domains.filter((d) => relevance(wanted, { url: `https://${d}/` }) >= 0.5);
   if (named.length > 0 || domains.length === 0) return named;
+  const own = await domainOf(wanted, signal);
+  if (own) return domains.filter((d) => d === own || d.endsWith(`.${own}`));
   const known = domains.slice(0, 40);
   const { sites } = await decide<{ sites: string[] }>(
     await baseSession('sites', PICK_SITES, { temperature: 0, topK: 1 }),
@@ -156,6 +164,42 @@ export async function pickSites(wanted: string, domains: string[], signal?: Abor
     signal,
   );
   return sites.length ? ofKind(wanted, [...new Set(sites)], signal) : [];
+}
+
+// "抖音" is one site, and if it was never visited the answer is none, not
+// the site most like it. Shown a list, the model picks one all the same; so
+// it is asked for the address first, without the list.
+const DOMAIN_OF: LMMessage[] = [
+  { role: 'system', content: 'Is this the name of one particular website or app, or a kind of website? For a name, give its main domain; for a kind, "". Output JSON only.' },
+  ...(
+    [
+      ['微博', 'name', 'weibo.com'],
+      ['购物网站', 'kind', ''],
+      ['Netflix', 'name', 'netflix.com'],
+      ['news', 'kind', ''],
+      ['淘宝', 'name', 'taobao.com'],
+      ['搜索引擎', 'kind', ''],
+      ['银行', 'kind', ''],
+    ] as const
+  ).flatMap(([content, is, domain]): LMMessage[] => [
+    { role: 'user', content },
+    { role: 'assistant', content: JSON.stringify({ is, domain }) },
+  ]),
+];
+
+async function domainOf(wanted: string, signal?: AbortSignal): Promise<string> {
+  const { is, domain } = await decide<{ is: 'name' | 'kind'; domain: string }>(
+    await baseSession('domain', DOMAIN_OF, { temperature: 0, topK: 1 }),
+    wanted,
+    {
+      type: 'object',
+      properties: { is: { type: 'string', enum: ['name', 'kind'] }, domain: { type: 'string', maxLength: 40 } },
+      required: ['is', 'domain'],
+      additionalProperties: false,
+    },
+    signal,
+  );
+  return is === 'name' ? extractDomain(`https://${domain.replace(/^https?:\/\//, '')}`) : '';
 }
 
 // Picking from a list, the model takes anything that might fit (a forum is

@@ -8,7 +8,8 @@ import { restoreWorkspace, saveWorkspace } from '../api/recommendations';
 import { notifyWorkspacesChanged, tabsFromCurrent } from '../components/WorkspacesSection';
 import { toast } from '../components/Toaster';
 import { searchUrlFor, useSearchEngine } from '../hooks/useSearchEngine';
-import { cleanRows, createGroups, openPage, reopen, ungroup } from './actions';
+import { cleanRows, createGroups, forgetRows, openPage, reopen, ungroup } from './actions';
+import type { Forget } from '../../shared/types';
 import type { Card, TabRow } from './cards';
 import { howLong } from './stats';
 import type { Step } from './tool';
@@ -37,6 +38,8 @@ export function CardView({ message, chat }: { message: ChatMessage; chat: Assist
       return <SaveWorkspace card={card} update={update} />;
     case 'workspaces':
       return <Workspaces card={card} />;
+    case 'forget':
+      return <ForgetList card={card} busy={!!message.streaming} onDone={(what, count) => void chat.forgotten(message.id, what, count)} />;
     case 'stats':
       return <Stats card={card} />;
     case 'quiz':
@@ -261,6 +264,91 @@ function Clean({ card, update }: Props<'clean'>) {
         >
           {t(all ? 'ai.card.selectNone' : 'ai.card.selectAll')}
         </Button>
+      </Footer>
+    </Shell>
+  );
+}
+
+// Unlike closing a tab, this can't be undone, so it takes a second click.
+function ForgetList({ card, busy, onDone }: { card: Of<'forget'>; busy: boolean; onDone: (what: Forget, count: number) => void }) {
+  const { t } = useTranslation();
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [sure, setSure] = useState(false);
+  const [working, setWorking] = useState(false);
+
+  if (card.deleted !== undefined) {
+    return (
+      <Shell>
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 1.25, py: 1 }}>
+          <CheckIcon sx={{ fontSize: 18, color: 'success.main' }} />
+          <Typography role="status" sx={{ fontSize: 13 }}>{t('ai.card.deleted', { count: card.deleted })}</Typography>
+        </Stack>
+      </Shell>
+    );
+  }
+
+  const rows = card.rows.filter((r) => picked.has(r.key));
+  const sites = !card.rows[0]?.urls;
+  const pages = rows.reduce((n, r) => n + (sites ? r.count : 1), 0);
+  const all = rows.length === card.rows.length;
+  const toggle = (key: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  const run = async () => {
+    setWorking(true);
+    try {
+      onDone(await forgetRows(card, rows), pages);
+    } catch (err) {
+      console.warn('[augur] deleting history failed', err);
+      toast({ message: t('ai.card.deleteFailed'), severity: 'error' });
+      setSure(false);
+    } finally {
+      setWorking(false);
+    }
+  };
+  return (
+    <Shell>
+      <Box sx={{ maxHeight: 280, overflowY: 'auto' }}>
+        {card.rows.map((r) => (
+          <Box component="label" key={r.key} sx={{ ...rowSx, py: 0.4, cursor: 'pointer' }}>
+            <Checkbox size="small" checked={picked.has(r.key)} disabled={sure} onChange={() => toggle(r.key)} />
+            <Line
+              title={r.title}
+              note={
+                sites
+                  ? t('ai.card.pageCount', { count: r.count })
+                  : [r.domain, r.ts && t('ai.tools.ago', { ago: ago(Date.now() - r.ts, t) }), r.count > 1 && t('ai.card.addresses', { count: r.count })].filter(Boolean).join(' · ')
+              }
+            />
+          </Box>
+        ))}
+      </Box>
+      <Footer>
+        {sure ? (
+          <>
+            <Typography sx={{ flex: '1 1 220px', fontSize: 12.5, lineHeight: 1.5 }}>
+              {t(sites && card.start !== undefined ? 'ai.card.deleteSurePeriod' : 'ai.card.deleteSure', { count: pages })}
+            </Typography>
+            <Button size="small" variant="text" disabled={working} onClick={() => setSure(false)}>
+              {t('ai.card.cancel')}
+            </Button>
+            <Button size="small" variant="contained" color="error" disabled={working} onClick={() => void run()}>
+              {t('ai.card.deleteNow')}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button size="small" variant="contained" disabled={!rows.length || busy} onClick={() => setSure(true)}>
+              {rows.length ? t('ai.card.delete', { count: pages }) : t('ai.card.deleteNone')}
+            </Button>
+            <Button size="small" variant="text" sx={{ ml: 'auto' }} onClick={() => setPicked(all ? new Set() : new Set(card.rows.map((r) => r.key)))}>
+              {t(all ? 'ai.card.selectNone' : 'ai.card.selectAll')}
+            </Button>
+          </>
+        )}
       </Footer>
     </Shell>
   );

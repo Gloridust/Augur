@@ -141,6 +141,17 @@ Response: { ok: true; kind: 'insights.period'; data: BrowsingStats }
 
 Wrapper: `fetchBrowsingStats()`. Used by the assistant's `browsing_stats` tool.
 
+### `history.forget`
+
+Permanently deletes browsing history from Chrome and from everything Augur keeps. `pages`: every visit to them. Otherwise what lies between `start` and `end`, or only what was on `sites`. Runs in the event queue; if Chrome refuses, Augur's data is left as it was.
+
+```ts
+Request:  { kind: 'history.forget'; what: { pages?: { url; title? }[]; sites?: string[]; start?: number; end?: number } }
+Response: { ok: true; kind: 'history.forget'; data: { pages: number; events: number } }
+```
+
+Wrapper: `forgetHistory()`. Used by the assistant's delete card, after a tick and a confirmation. Afterwards `augur:forgottenAt` in `storage.session` tells open dashboards to look again.
+
 ## 5. Pins · 置顶
 
 ### `pins.rerank`

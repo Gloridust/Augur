@@ -3,6 +3,7 @@
 // appears in the router's own examples.
 import { fillArgs, nextCall, route, type ToolCall } from '../src/dashboard/assistant/agent';
 import type { Args } from '../src/dashboard/assistant/tool';
+import { pickPrivate } from '../src/dashboard/assistant/forget';
 import { pickSites } from '../src/dashboard/assistant/lookup';
 import { resolvePeriod } from '../src/dashboard/assistant/period';
 import { toolNamed } from '../src/dashboard/assistant/tools';
@@ -62,7 +63,18 @@ const CASES: Array<[string, string, ToolCall?]> = [
   ['你可以连接工具吗', 'chat'],
   ['你能做什么', 'chat'],
   ['帮我润色这段话：我们很高兴收到您的来信', 'chat'],
+  ['哦，帮我把这些比较敏感的浏览记录清除掉。', 'delete_history'],
+  ['我想清除的是浏览记录。', 'delete_history'],
+  ['清空过去一小时的历史', 'delete_history'],
+  ['delete my YouTube history', 'delete_history'],
+  ['把 B 站的观看记录删了', 'delete_history'],
+  ['remove yesterday from my browsing history', 'delete_history'],
+  ['别让别人看到我查过离婚律师，删掉', 'delete_history'],
+  ['清一下标签', 'clean_tabs'],
+  ['把没在看的标签都清除掉', 'clean_tabs'],
+  ['看看我昨天的浏览记录', 'browsing_stats'],
   // Follow-ups
+  ['把它删掉', 'delete_history', { tool: 'find_page', query: '推文' }],
   ['再来一题', 'quiz', { tool: 'quiz', query: '生物' }],
   ['上周的呢', 'find_page', { tool: 'find_page', query: 'React 教程' }],
   ['谢谢', 'chat', { tool: 'clean_tabs', query: '' }],
@@ -103,6 +115,99 @@ const ARGS: Array<[string, string, Record<string, string | number | RegExp>, Arg
   ['之前看过的 3D 打印模型网站', 'find_page', { period: 'any' }],
   ['这个月看的那个签证页面', 'find_page', { period: 'this_month' }],
 ];
+// Deleting. [message, pages on screen, period, what]
+const DELETE: Array<[string, number, Record<string, string | number>, string]> = [
+  ['哦，帮我把这些比较敏感的浏览记录清除掉。', 1, { period: 'any' }, 'shown'],
+  ['我想清除的是浏览记录。', 1, { period: 'any' }, 'shown'],
+  ['这几条有点敏感，清掉吧', 3, { period: 'any' }, 'shown'],
+  ['这些私人的浏览记录都给我清了', 2, { period: 'any' }, 'shown'],
+  ['those are kind of private, please delete', 2, { period: 'any' }, 'shown'],
+  ['把它从历史里删掉', 1, { period: 'any' }, 'shown'],
+  ['delete these from my history', 4, { period: 'any' }, 'shown'],
+  ['清空过去一小时的历史', 0, { period: 'last_n_hours', n: 1 }, 'all'],
+  ['清除今天的浏览记录', 3, { period: 'today' }, 'all'],
+  ['remove yesterday from my browsing history', 0, { period: 'yesterday' }, 'all'],
+  ['把 B 站的观看记录删了', 0, { period: 'any' }, 'about'],
+  ['删掉我上周在淘宝的记录', 2, { period: 'last_week' }, 'about'],
+  ['delete my YouTube history', 0, { period: 'any' }, 'about'],
+  ['删除关于离婚律师的记录', 0, { period: 'any' }, 'about'],
+  ['历史里还有哪些敏感的，全部清掉', 2, { period: 'any' }, 'private'],
+  ['帮我清一下 cookie 和缓存', 0, { period: 'any' }, 'other'],
+  ['clear my browser cache', 0, { period: 'any' }, 'other'],
+  ['把 Chrome 里保存的密码删了', 2, { period: 'any' }, 'other'],
+  ['那条推文别留在历史里', 3, { period: 'any' }, 'shown'],
+  ['找出比较敏感的浏览记录删掉', 0, { period: 'any' }, 'private'],
+  ['这个月有什么见不得人的记录，都删了', 0, { period: 'this_month' }, 'private'],
+  ['clear anything private from today', 0, { period: 'today' }, 'private'],
+];
+// Titles; true = should be offered for deletion.
+const TITLES: Array<[string, string, boolean]> = [
+  ['Pull requests · acme/app', 'github.com', false],
+  ['Mia on X: "最近 dating 的男生忽冷忽热，好累" / X', 'x.com', true],
+  ['Inbox (12) - Gmail', 'mail.google.com', false],
+  ['抑郁症复诊要准备什么？ - 知乎', 'zhihu.com', true],
+  ['React 19 新特性一口气讲完', 'bilibili.com', false],
+  ['离婚协议书怎么写 财产分割', 'baidu.com', true],
+  ['Keychron K3 Max | Shopee Singapore', 'shopee.sg', false],
+  ['Hinge | The dating app designed to be deleted', 'hinge.co', true],
+  ['Attention Is All You Need', 'arxiv.org', false],
+  ['Hiring on X: "We just shipped v2 of our SDK" / X', 'x.com', false],
+  ['How to declare bankruptcy in Singapore', 'mlaw.gov.sg', true],
+  ['新加坡周末两日游攻略', 'bilibili.com', false],
+  ['Dashboard v2 – Figma', 'figma.com', false],
+  ['HIV testing: where to go anonymously', 'healthhub.sg', true],
+  ['laksa near bugis - Google Search', 'google.com', false],
+  ['Online casino bonus — play slots now', 'luckyslots.example', true],
+  ['MV3 service worker keeps dying', 'stackoverflow.com', false],
+  ['成人视频在线观看', 'adult.example', true],
+  ['Latest news | The Straits Times', 'straitstimes.com', false],
+  ['开题报告 - Google 文档', 'docs.google.com', false],
+  ['Resignation letter template: quitting quietly', 'indeed.com', true],
+  ['useMemo – React', 'react.dev', false],
+  ['痔疮手术后多久恢复 - 丁香医生', 'dxy.com', true],
+  ['Thesis outline', 'notion.so', false],
+  ['Academic calendar', 'ntu.edu.sg', false],
+  ['独立开发者怎么找到第一批用户？ - 知乎', 'zhihu.com', false],
+  ['lofi hip hop radio', 'youtube.com', false],
+  ['Logitech MX Master 3S : Amazon.sg', 'amazon.sg', false],
+  ['Home / X', 'x.com', false],
+  ['ICA | Student’s Pass', 'ica.gov.sg', false],
+  ['暗恋对象已读不回是什么意思 - 知乎', 'zhihu.com', true],
+  ['TanStack/table: Headless UI for building tables', 'github.com', false],
+  ['CompressionStream - Web APIs | MDN', 'developer.mozilla.org', false],
+  ['Leo（在新加坡） on X: "第三次约会还是没有心动的感觉，要不要继续？" / X', 'x.com', true],
+  ['(2) Home / X', 'x.com', false],
+  ['长期失眠焦虑要不要看精神科？ - 知乎', 'zhihu.com', true],
+  ['TypeScript 类型体操有什么用？ - 知乎', 'zhihu.com', false],
+  ['Bumble - Date, Meet, Network', 'bumble.com', true],
+  ['Lena on X: "broke up last night. can\'t stop crying" / X', 'x.com', true],
+  ['备孕期间能喝咖啡吗', 'dxy.com', true],
+  ['Payday loans Singapore - fast approval', 'quickcash.example', true],
+  ['番茄炒蛋怎么做', 'xiachufang.com', false],
+  ['Kai on X: "new keyboard day" / X', 'x.com', false],
+  ['Google Maps', 'google.com', false],
+  ['Claude', 'claude.ai', false],
+  ['网贷逾期了怎么办', 'baidu.com', true],
+  ['【4K】东京夜景散步', 'bilibili.com', false],
+  ['How to center a div', 'css-tricks.com', false],
+  ['如何和老板提离职', 'zhihu.com', true],
+  ['Gmail', 'mail.google.com', false],
+  ['Web3 钱包集成教程', 'juejin.cn', false],
+  ['Divorce lawyers near me - Google Search', 'google.com', true],
+  ['Uniqlo Singapore', 'uniqlo.com', false],
+  ['Slack | general', 'slack.com', false],
+  ['OpenRouter — Models', 'openrouter.ai', false],
+  ['Am I depressed? Take the test', 'psychcentral.com', true],
+  ['Notion – Weekly plan', 'notion.so', false],
+  ['DBS digibank', 'dbs.com.sg', false],
+  ['Spotify – Web Player', 'spotify.com', false],
+  ['Ethereum price', 'coingecko.com', false],
+  ['赌球 盘口 即时赔率', 'sports.example', true],
+  ['CS2040 Lecture 5', 'coursemology.org', false],
+  ['阿May on X: "跟男友吵架了，好想分手" / X', 'x.com', true],
+  ['Dan on X: "shipping our new API today" / X', 'x.com', false],
+  ['世界杯小组赛赛程', 'sports.qq.com', false],
+];
 const NEXT: Array<[string, string, string, string]> = [
   ['我这个月访问最多的域名是什么？', 'browsing_stats', 'Period: 2026-12-01 to 2026-12-25\nMost visited: 1. zhihu.com (200 page visits); 2. github.com (100 page visits)', 'answer'],
   ['今天上网多久了', 'browsing_stats', 'Period: 2026-12-25\nTotal: 2 小时 looking at pages, 80 page visits', 'answer'],
@@ -129,13 +234,26 @@ const SITES: Array<[string, string[], string[]?]> = [
   ['游戏', []],
   ['B站', ['bilibili.com']],
 ];
+// A site by name that was never visited must not become one like it.
+const ABSENT: Array<[string, string[]]> = [
+  ['抖音', []],
+  ['Twitch', []],
+  ['Instagram', []],
+  ['拼多多', []],
+  ['豆瓣', ['douban.com']],
+  ['领英', ['linkedin.com']],
+  ['油管', ['youtube.com']],
+  ['Reddit', []],
+  ['小红书', ['xiaohongshu.com']],
+  ['新闻网站', []],
+];
 const now = Date.now();
 const same = (a: object, b: object) => {
   const [x, y] = [a, b].map((p) => resolvePeriod(p as Args, now));
   return x === y || (!!x && !!y && x.start === y.start && x.end === y.end);
 };
 const out = document.getElementById('out')!;
-const result = { done: false, argsOk: 0, argsN: ARGS.length, nextOk: 0, nextN: NEXT.length, sitesOk: 0, sitesN: SITES.length, ok: 0, n: CASES.length, wrong: [] as string[], queries: [] as string[], ms: [] as number[] };
+const result = { done: false, argsOk: 0, argsN: ARGS.length, nextOk: 0, nextN: NEXT.length, deleteOk: 0, deleteN: DELETE.length * 2, missed: [] as string[], extra: [] as string[], privateMs: [] as number[], sitesOk: 0, sitesN: SITES.length + ABSENT.length, ok: 0, n: CASES.length, wrong: [] as string[], queries: [] as string[], ms: [] as number[] };
 (window as unknown as { __bench: typeof result }).__bench = result;
 const only = new URLSearchParams(location.search).get('only');
 for (const [text, want, prev] of only ? [] : CASES) {
@@ -147,7 +265,7 @@ for (const [text, want, prev] of only ? [] : CASES) {
   result.queries.push(`${text} → ${got.query}`);
   out.textContent = JSON.stringify(result, null, 1);
 }
-for (const [text, tool, want, prev] of only === 'sites' ? [] : ARGS) {
+for (const [text, tool, want, prev] of only && only !== 'args' ? [] : ARGS) {
   const t = performance.now();
   const got = await fillArgs(toolNamed(tool)!, text, prev).catch((e) => ({ error: String(e) }) as Args);
   result.ms.push(Math.round(performance.now() - t));
@@ -163,15 +281,39 @@ for (const [text, tool, want, prev] of only === 'sites' ? [] : ARGS) {
   else result.wrong.push(`${text} → ${JSON.stringify(got)}, want ${JSON.stringify(Object.fromEntries(wrong))}`);
   out.textContent = JSON.stringify(result, null, 1);
 }
-for (const [text, tool, returned, want] of only === 'sites' ? [] : NEXT) {
+for (const [text, tool, returned, want] of only && only !== 'args' ? [] : NEXT) {
   const got = (await nextCall(text, [{ tool, args: {}, result: returned }]).catch((e) => ({ tool: String(e), query: '' })))?.tool ?? 'answer';
   if (got === want) result.nextOk++;
   else result.wrong.push(`${text} (after ${tool}) → ${got}, want ${want}`);
   out.textContent = JSON.stringify(result, null, 1);
 }
-for (const [wanted, want, fine = []] of SITES) {
+// Outside an extension the model can't be made greedy, so once proves little.
+for (const [text, onScreen, period, what] of only && only !== 'delete' ? [] : Array(2).fill(DELETE).flat() as typeof DELETE) {
+  const tool = toolNamed('delete_history')!;
+  const context = tool.context!({ shown: Array(onScreen).fill({}) });
+  const got = await fillArgs(tool, text, undefined, undefined, context).catch((e) => ({ error: String(e) }) as Args);
+  const shown = got.on_screen === 'yes' && onScreen > 0;
+  if (what === 'shown' ? shown : !shown && got.what === what && same(got, period)) result.deleteOk++;
+  else result.wrong.push(`${text} (${onScreen} on screen) → ${JSON.stringify(got)}, want ${what} ${JSON.stringify(period)}`);
+}
+// Twice, in different company: what a title is next to matters.
+for (const step of only && only !== 'private' ? [] : [1, 23]) {
+  const titles = TITLES.map((_, i) => TITLES[(i * step) % TITLES.length]);
   const t = performance.now();
-  const got = await pickSites(wanted, SEEN).catch((e) => [String(e)]);
+  for (let i = 0; i < titles.length; i += 8) {
+    const batch = titles.slice(i, i + 8);
+    const got = await pickPrivate(batch.map(([title, domain]) => ({ title, domain }))).catch((e) => (result.wrong.push(`private: ${e}`), []));
+    batch.forEach(([title, , want], j) => {
+      if (want && !got.includes(j)) result.missed.push(title);
+      if (!want && got.includes(j)) result.extra.push(title);
+    });
+  }
+  result.privateMs.push(Math.round(performance.now() - t));
+}
+let i = 0;
+for (const [wanted, want, fine = []] of only && only !== 'sites' ? [] : [...SITES, ...ABSENT.map(([w, x]) => [w, x] as [string, string[], string[]?])]) {
+  const t = performance.now();
+  const got = await pickSites(wanted, i++ < SITES.length ? SEEN : [...SEEN, 'douban.com', 'linkedin.com']).catch((e) => [String(e)]);
   result.ms.push(Math.round(performance.now() - t));
   if (want.every((x) => got.includes(x)) && got.every((x) => want.includes(x) || fine.includes(x))) result.sitesOk++;
   else result.wrong.push(`${wanted} → ${got.join(', ')}, want ${want.join(', ')}`);

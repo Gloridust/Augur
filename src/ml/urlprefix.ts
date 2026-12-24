@@ -1,5 +1,6 @@
 import { db } from '../shared/db';
 import { markDirty } from './flush';
+import type { TabEvent } from '../shared/types';
 import { lazy } from './lazy';
 
 // Per-domain URL-prefix table (Phase 4.3). User value is URL-granular, not
@@ -111,6 +112,17 @@ export async function pruneUrlPrefixes(now: number): Promise<void> {
   }
   s.updatedAt = now;
   await db.kv.put({ key: KV_KEY, value: s, updatedAt: now });
+}
+
+// After pages were deleted from the log: these sites' addresses again, from
+// the events that are left.
+export async function relearnUrlPrefixes(domains: Set<string>, events: TabEvent[]): Promise<void> {
+  const s = await loadUrlPrefixes();
+  for (const d of domains) delete s.byDomain[d];
+  for (const e of events) {
+    if ((e.type === 'open' || e.type === 'navigate') && e.domain && domains.has(e.domain)) applyUrlPrefix(s, e.domain, e.url, e.ts);
+  }
+  await db.kv.put({ key: KV_KEY, value: s, updatedAt: s.updatedAt });
 }
 
 // Best prefix URL for a domain + concentration of its top prefix. O(1)-ish
