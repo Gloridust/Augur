@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { MagicBall } from './MagicBall';
 import { useUserName } from '../hooks/useUserName';
 
-function timeBucket(hour: number): 'morning' | 'afternoon' | 'evening' | 'night' {
+export function timeBucket(hour: number): 'morning' | 'afternoon' | 'evening' | 'night' {
   if (hour >= 5 && hour < 12) return 'morning';
   if (hour >= 12 && hour < 18) return 'afternoon';
   if (hour >= 18 && hour < 23) return 'evening';
@@ -27,36 +27,15 @@ export function Greeting() {
       })
     : t(`greeting.${bucket}`);
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 2, md: 2.5 } }}>
-      <Box
-        sx={{
-          color: 'var(--mui-palette-primary-main)',
-          flexShrink: 0,
-          mt: { xs: 0.5, md: 1 },
-        }}
-      >
-        <MagicBall size={56} />
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.75 }}>
+      <Box sx={{ color: 'primary.main', flexShrink: 0 }}>
+        <MagicBall size={52} />
       </Box>
       <Box sx={{ minWidth: 0 }}>
-        <Typography
-          component="h1"
-          variant="h2"
-          sx={{
-            fontSize: { xs: '1.875rem', md: '2.25rem' },
-            lineHeight: 1.05,
-          }}
-        >
+        <Typography component="h1" variant="h1">
           {greeting}
         </Typography>
-        <Typography
-          sx={{
-            fontSize: 13,
-            color: 'text.secondary',
-            mt: 0.75,
-          }}
-        >
-          {dateFmt.format(now)}
-        </Typography>
+        <Typography sx={{ mt: 0.25, fontSize: 13.5, color: 'text.secondary' }}>{dateFmt.format(now)}</Typography>
       </Box>
     </Box>
   );

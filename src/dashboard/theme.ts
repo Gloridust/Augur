@@ -1,51 +1,46 @@
 import { extendTheme } from '@mui/material/styles';
 
-// Augur · Paper theme
+// Augur · Sky and ground
 //
-// Visual language ported from the Claude desktop app:
-//   - Warm off-white "paper" canvas, slightly tinted sidebars
-//   - Hairline 1px borders instead of glass / shadows
-//   - Coral accent for the brand mark and active state, used sparingly
-//   - Editorial serif for the largest display heading; system sans for body
-//   - Soft, restrained rounding (8 / 12 / 16 — no inflation)
+// An augur marked out a piece of sky and read it. The page is that: a band
+// of sky on top (search, pins, what you probably want next), the ground
+// below (what is open). The sky's colour follows the time of day — see
+// styles.css; everything here is the ground.
 //
-// What this theme is NOT: glassmorphism, vibrant gradients, dense color.
-// Everything stays calm and book-like; the orange asterisk does the work
-// of "this is alive".
+//   - Cool haze and ink neutrals; coral is the mark, the primary action and
+//     the current selection, nothing else.
+//   - One family, the system sans. The Italiana wordmark is the exception.
+//   - Lists sit on the ground without boxes; paper is for things that float
+//     (menus, dialogs, fields).
 
 const SANS =
-  'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Helvetica, Arial, sans-serif';
-const SERIF =
-  '"Iowan Old Style", "Charter", "Source Serif Pro", "Cambria", Georgia, serif';
+  'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif';
 
-// Coral / terracotta palette used for the brand mark and primary action.
-const CORAL = '#C2410C';
-const CORAL_LIGHT = '#FED7AA';
-const CORAL_DARK = '#9A3412';
-const CORAL_ON_DARK = '#E58660';
+const CORAL = '#B93C0A';
+const CORAL_LIGHT = '#FBDCCB';
+const CORAL_DARK = '#8F2D06';
+const CORAL_ON_DARK = '#F08A62';
 
 const LIGHT = {
-  bg: '#F5F2EB',           // outer canvas (warm cream)
-  paper: '#FCFAF5',        // cards, dialogs (slightly lighter)
-  paperRaised: '#FFFFFF',  // raised surfaces if needed
-  text: '#1F1E1B',
-  textSecondary: 'rgba(31, 30, 27, 0.62)',
-  divider: 'rgba(31, 30, 27, 0.08)',
-  border: 'rgba(31, 30, 27, 0.10)',
-  hover: 'rgba(31, 30, 27, 0.05)',
-  selected: 'rgba(31, 30, 27, 0.08)',
+  bg: '#E9EEF2',
+  paper: '#FBFCFD',
+  text: '#16202B',
+  textSecondary: '#526071',
+  divider: 'rgba(22, 32, 43, 0.10)',
+  border: 'rgba(22, 32, 43, 0.14)',
+  hover: 'rgba(22, 32, 43, 0.055)',
+  selected: 'rgba(22, 32, 43, 0.09)',
 };
 
 const DARK = {
-  bg: '#1B1815',
-  paper: '#262220',
-  paperRaised: '#2D2925',
-  text: '#F1ECE2',
-  textSecondary: 'rgba(241, 236, 226, 0.62)',
-  divider: 'rgba(241, 236, 226, 0.08)',
-  border: 'rgba(241, 236, 226, 0.12)',
-  hover: 'rgba(241, 236, 226, 0.06)',
-  selected: 'rgba(241, 236, 226, 0.10)',
+  bg: '#10171F',
+  paper: '#1A232E',
+  text: '#E7EDF3',
+  textSecondary: '#9DABB9',
+  divider: 'rgba(226, 236, 246, 0.10)',
+  border: 'rgba(226, 236, 246, 0.15)',
+  hover: 'rgba(226, 236, 246, 0.07)',
+  selected: 'rgba(226, 236, 246, 0.12)',
 };
 
 export const theme = extendTheme({
@@ -63,6 +58,7 @@ export const theme = extendTheme({
         background: { default: LIGHT.bg, paper: LIGHT.paper },
         text: { primary: LIGHT.text, secondary: LIGHT.textSecondary },
         divider: LIGHT.divider,
+        action: { hover: LIGHT.hover, selected: LIGHT.selected },
         warning: { main: '#B45309' },
         error: { main: '#B91C1C' },
         success: { main: '#15803D' },
@@ -72,47 +68,28 @@ export const theme = extendTheme({
       palette: {
         primary: {
           main: CORAL_ON_DARK,
-          light: '#3D1F0E',
+          light: '#432113',
           dark: CORAL_LIGHT,
-          contrastText: '#1B1815',
+          contrastText: '#1B0E08',
         },
-        secondary: { main: '#94B1C9', contrastText: '#1B1815' },
+        secondary: { main: '#94B1C9', contrastText: '#10171F' },
         background: { default: DARK.bg, paper: DARK.paper },
         text: { primary: DARK.text, secondary: DARK.textSecondary },
         divider: DARK.divider,
+        action: { hover: DARK.hover, selected: DARK.selected },
         warning: { main: '#FBBF24' },
         error: { main: '#F87171' },
         success: { main: '#34D399' },
       },
     },
   },
-  // Tame radius scale — Claude leans on hairlines + whitespace, not big curves.
-  // pill = 999 · 2xl = 16 (Dialog) · xl = 12 (Card) · lg = 10 (Menu/Input)
-  // md = 8 (Toggle, Chip) · sm = 6 (MenuItem) · xs = 4 (Heatmap, micro)
+  // pill = 999 (buttons, fields) · 16 dialogs · 10 menus and tiles · 6 rows
   shape: { borderRadius: 12 },
   typography: {
     fontFamily: SANS,
-    // Display headings use the editorial serif. Body sticks to the system sans.
-    h1: {
-      fontFamily: SERIF,
-      fontSize: '2.75rem',
-      fontWeight: 400,
-      lineHeight: 1.1,
-      letterSpacing: '-0.015em',
-    },
-    h2: {
-      fontFamily: SERIF,
-      fontSize: '2.125rem',
-      fontWeight: 400,
-      lineHeight: 1.15,
-      letterSpacing: '-0.01em',
-    },
-    h3: {
-      fontFamily: SERIF,
-      fontSize: '1.625rem',
-      fontWeight: 500,
-      lineHeight: 1.2,
-    },
+    h1: { fontSize: '1.625rem', fontWeight: 650, lineHeight: 1.2, letterSpacing: '-0.015em' },
+    h2: { fontSize: '1.375rem', fontWeight: 650, lineHeight: 1.25, letterSpacing: '-0.01em' },
+    h3: { fontSize: '1.125rem', fontWeight: 650, lineHeight: 1.3 },
     h4: { fontSize: '1.25rem', fontWeight: 600, letterSpacing: '-0.005em' },
     h5: { fontSize: '1.05rem', fontWeight: 600 },
     h6: { fontSize: '0.95rem', fontWeight: 600 },
@@ -159,25 +136,19 @@ export const theme = extendTheme({
             },
           }),
         }),
-        text: ({ theme: t }) => ({
+        text: {
           color: 'var(--mui-palette-text-primary)',
-          '&:hover': { backgroundColor: LIGHT.hover },
-          ...t.applyStyles('dark', {
-            '&:hover': { backgroundColor: DARK.hover },
-          }),
-        }),
+          '&:hover': { backgroundColor: 'var(--mui-palette-action-hover)' },
+        },
       },
     },
     MuiIconButton: {
       styleOverrides: {
-        root: ({ theme: t }) => ({
+        root: {
           borderRadius: 8,
           color: 'var(--mui-palette-text-primary)',
-          '&:hover': { backgroundColor: LIGHT.hover },
-          ...t.applyStyles('dark', {
-            '&:hover': { backgroundColor: DARK.hover },
-          }),
-        }),
+          '&:hover': { backgroundColor: 'var(--mui-palette-action-hover)' },
+        },
       },
     },
     MuiCard: {
@@ -205,20 +176,7 @@ export const theme = extendTheme({
     },
     MuiAppBar: {
       defaultProps: { elevation: 0, color: 'transparent' },
-      styleOverrides: {
-        root: ({ theme: t }) => ({
-          backgroundColor: 'rgba(245, 242, 235, 0.85)',
-          backdropFilter: 'saturate(140%) blur(14px)',
-          WebkitBackdropFilter: 'saturate(140%) blur(14px)',
-          borderBottom: `1px solid ${LIGHT.divider}`,
-          color: 'var(--mui-palette-text-primary)',
-          boxShadow: 'none',
-          ...t.applyStyles('dark', {
-            backgroundColor: 'rgba(27, 24, 21, 0.85)',
-            borderBottom: `1px solid ${DARK.divider}`,
-          }),
-        }),
-      },
+      styleOverrides: { root: { backgroundColor: 'var(--sky)', color: '#fff', boxShadow: 'none' } },
     },
     MuiDialog: {
       styleOverrides: {
@@ -265,16 +223,16 @@ export const theme = extendTheme({
           minHeight: 32,
           '&:hover': { backgroundColor: LIGHT.hover },
           '&.Mui-selected': {
-            backgroundColor: 'rgba(194, 65, 12, 0.10)',
+            backgroundColor: 'rgba(185, 60, 10, 0.10)',
             color: CORAL,
-            '&:hover': { backgroundColor: 'rgba(194, 65, 12, 0.16)' },
+            '&:hover': { backgroundColor: 'rgba(185, 60, 10, 0.16)' },
           },
           ...t.applyStyles('dark', {
             '&:hover': { backgroundColor: DARK.hover },
             '&.Mui-selected': {
-              backgroundColor: 'rgba(229, 134, 96, 0.16)',
+              backgroundColor: 'rgba(240, 138, 98, 0.16)',
               color: CORAL_ON_DARK,
-              '&:hover': { backgroundColor: 'rgba(229, 134, 96, 0.24)' },
+              '&:hover': { backgroundColor: 'rgba(240, 138, 98, 0.24)' },
             },
           }),
         }),
@@ -299,13 +257,13 @@ export const theme = extendTheme({
       styleOverrides: {
         tooltip: {
           borderRadius: 6,
-          backgroundColor: 'rgba(31, 30, 27, 0.92)',
-          color: '#FCFAF5',
+          backgroundColor: 'rgba(22, 32, 43, 0.92)',
+          color: '#FBFCFD',
           fontSize: '0.75rem',
           paddingBlock: 5,
           paddingInline: 9,
         },
-        arrow: { color: 'rgba(31, 30, 27, 0.92)' },
+        arrow: { color: 'rgba(22, 32, 43, 0.92)' },
       },
     },
     MuiChip: {
@@ -315,10 +273,10 @@ export const theme = extendTheme({
           fontWeight: 500,
           fontSize: '0.75rem',
           height: 24,
-          backgroundColor: 'rgba(31, 30, 27, 0.06)',
+          backgroundColor: 'rgba(22, 32, 43, 0.06)',
           color: 'var(--mui-palette-text-primary)',
           ...t.applyStyles('dark', {
-            backgroundColor: 'rgba(241, 236, 226, 0.08)',
+            backgroundColor: 'rgba(226, 236, 246, 0.08)',
           }),
         }),
         outlined: ({ theme: t }) => ({
@@ -330,10 +288,10 @@ export const theme = extendTheme({
           // Coral chip for "selected" emphasis
         },
         colorPrimary: ({ theme: t }) => ({
-          backgroundColor: 'rgba(194, 65, 12, 0.10)',
+          backgroundColor: 'rgba(185, 60, 10, 0.10)',
           color: CORAL,
           ...t.applyStyles('dark', {
-            backgroundColor: 'rgba(229, 134, 96, 0.18)',
+            backgroundColor: 'rgba(240, 138, 98, 0.18)',
             color: CORAL_ON_DARK,
           }),
         }),
@@ -344,10 +302,10 @@ export const theme = extendTheme({
         root: ({ theme: t }) => ({
           padding: 2,
           borderRadius: 8,
-          backgroundColor: 'rgba(31, 30, 27, 0.05)',
+          backgroundColor: 'rgba(22, 32, 43, 0.05)',
           border: `1px solid ${LIGHT.border}`,
           ...t.applyStyles('dark', {
-            backgroundColor: 'rgba(241, 236, 226, 0.05)',
+            backgroundColor: 'rgba(226, 236, 246, 0.05)',
             border: `1px solid ${DARK.border}`,
           }),
         }),
@@ -366,13 +324,13 @@ export const theme = extendTheme({
           fontSize: 12,
           minHeight: 0,
           '&.Mui-selected': {
-            backgroundColor: '#FCFAF5',
+            backgroundColor: '#FBFCFD',
             color: 'var(--mui-palette-text-primary)',
             boxShadow: '0 1px 2px rgba(0, 0, 0, 0.06)',
           },
           ...t.applyStyles('dark', {
             '&.Mui-selected': {
-              backgroundColor: 'rgba(241, 236, 226, 0.10)',
+              backgroundColor: 'rgba(226, 236, 246, 0.10)',
               color: 'var(--mui-palette-text-primary)',
               boxShadow: 'none',
             },
@@ -389,7 +347,7 @@ export const theme = extendTheme({
             borderColor: LIGHT.border,
           },
           '&:hover .MuiOutlinedInput-notchedOutline': {
-            borderColor: 'rgba(31, 30, 27, 0.20)',
+            borderColor: 'rgba(22, 32, 43, 0.20)',
           },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
             borderColor: CORAL,
@@ -401,7 +359,7 @@ export const theme = extendTheme({
               borderColor: DARK.border,
             },
             '&:hover .MuiOutlinedInput-notchedOutline': {
-              borderColor: 'rgba(241, 236, 226, 0.20)',
+              borderColor: 'rgba(226, 236, 246, 0.20)',
             },
             '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
               borderColor: CORAL_ON_DARK,
@@ -423,7 +381,7 @@ export const theme = extendTheme({
         indicator: {
           height: 2,
           borderRadius: 1,
-          backgroundColor: CORAL,
+          backgroundColor: 'var(--mui-palette-primary-main)',
         },
       },
     },
@@ -434,7 +392,7 @@ export const theme = extendTheme({
           fontWeight: 500,
           minHeight: 36,
           fontSize: '0.875rem',
-          '&.Mui-selected': { color: CORAL },
+          '&.Mui-selected': { color: 'var(--mui-palette-primary-main)' },
         },
       },
     },
@@ -455,10 +413,8 @@ export const theme = extendTheme({
     },
     MuiLinearProgress: {
       styleOverrides: {
-        root: {
-          backgroundColor: 'rgba(31, 30, 27, 0.08)',
-        },
-        bar: { backgroundColor: CORAL },
+        root: { backgroundColor: 'var(--mui-palette-action-selected)' },
+        bar: { backgroundColor: 'var(--mui-palette-primary-main)' },
       },
     },
   },

@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Augur</title>
+    <!-- The page's own ground before the app paints: no white flash. -->
+    <style>
+      html { background: #e9eef2; }
+      @media (prefers-color-scheme: dark) { html { background: #10171f; } }
+    </style>
   </head>
   <body>
     <div id="root"></div>

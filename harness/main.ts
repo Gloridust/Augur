@@ -25,6 +25,11 @@ chrome.storage.session.set = async (values: Record<string, unknown>) => {
   const changes = Object.fromEntries(Object.entries(values).map(([k, newValue]) => [k, { newValue }]));
   for (const l of chrome.storage.onChanged.listeners) l(changes, 'session');
 };
+const tabsRemove = chrome.tabs.remove;
+chrome.tabs.remove = async (ids: number | number[]) => {
+  await tabsRemove(ids);
+  for (const id of [ids].flat()) for (const l of chrome.tabs.onRemoved.listeners) l(id, { windowId: 1, isWindowClosing: false });
+};
 let nextGroup = 1;
 chrome.tabs.group = async ({ tabIds }: { tabIds: number[] }) => {
   const groupId = nextGroup++;
@@ -153,6 +158,11 @@ if (location.search.includes('many')) {
     await db.stash.bulkAdd(
       [['https://web.dev/articles/inp', 'Interaction to Next Paint (INP)'], ['https://www.nngroup.com/articles/tabs/', 'Tabs, Used Right'], ['https://sspai.com/post/1', '2026 年终盘点 - 少数派']].map(
         ([url, title], i) => ({ url, title, domain: new URL(url).hostname, source: 'manual', stashedAt: now - i * 30 * HOUR }),
+      ) as never[],
+    );
+    await db.pins.bulkAdd(
+      [['https://github.com/', 'GitHub'], ['https://mail.google.com/', 'Gmail'], ['https://www.notion.so/', 'Notion'], ['https://www.bilibili.com/', '哔哩哔哩'], ['https://claude.ai/', 'Claude'], ['https://www.ntu.edu.sg/', 'NTU — Nanyang Technological University']].map(
+        ([url, title], i) => ({ key: url, url, title, domain: new URL(url).hostname.replace('www.', ''), manualOrder: i, pinnedAt: now }),
       ) as never[],
     );
     await db.workspaces.bulkAdd([

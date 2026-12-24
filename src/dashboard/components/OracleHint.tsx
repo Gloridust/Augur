@@ -249,11 +249,11 @@ export function OracleHint() {
         py: 0.75,
         px: 1.25,
         borderRadius: 999,
-        backgroundColor: 'rgba(31, 30, 27, 0.94)',
+        backgroundColor: 'rgba(16, 24, 34, 0.96)',
         backdropFilter: 'saturate(180%) blur(20px)',
         WebkitBackdropFilter: 'saturate(180%) blur(20px)',
         boxShadow: '0 8px 28px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255,255,255,0.08)',
-        color: '#FCFAF5',
+        color: '#fff',
         transformOrigin: '50% 0',
         animation: closing
           ? 'augur-island-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards'
@@ -304,7 +304,7 @@ export function OracleHint() {
               opacity: isSelected ? 1 : 0.55,
               transform: isSelected ? 'scale(1.06)' : 'scale(1)',
               backgroundColor: isSelected
-                ? 'rgba(217, 119, 87, 0.30)'
+                ? 'rgba(240, 138, 98, 0.32)'
                 : 'transparent',
               maxWidth: isSelected ? 260 : 140,
               minWidth: 0,

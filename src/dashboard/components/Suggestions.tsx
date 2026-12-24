@@ -1,17 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Avatar,
-  Box,
-  Card,
-  IconButton,
-  Skeleton,
-  Tooltip,
-  Typography,
-} from '@mui/material';
+import { Box, IconButton, LinearProgress, Skeleton, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import PushPinIcon from '@mui/icons-material/PushPin';
 import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
 import type { OpenCandidate } from '../../shared/types';
@@ -19,28 +10,18 @@ import { openUrlViaSw, reportOpenFeedback } from '../api/recommendations';
 import { onTabActivity, sharedOpenRecommendations } from '../liveRefresh';
 import { useDataSummary } from '../hooks/useDataSummary';
 import { usePins } from '../hooks/usePins';
-import { LearningEmptyState } from './LearningEmptyState';
+import { clipSx, faviconFor, rowButtonSx, RowAction, Section, SiteIcon } from './ui';
 
-function favicon(url: string): string {
-  try {
-    const u = new URL(url);
-    return `https://www.google.com/s2/favicons?sz=64&domain=${u.hostname}`;
-  } catch {
-    return '';
-  }
-}
+const STRONG = 0.55;
+const WARMUP_EVENTS = 50;
 
-function confidenceTier(score: number): 'low' | 'medium' | 'high' {
-  if (score >= 0.55) return 'high';
-  if (score >= 0.3) return 'medium';
-  return 'low';
-}
+const gridSx = {
+  display: 'grid',
+  gap: 1,
+  gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
+} as const;
 
-interface Props {
-  dense?: boolean;
-}
-
-export function Suggestions({ dense = false }: Props) {
+export function Suggestions() {
   const { t } = useTranslation();
   const [items, setItems] = useState<OpenCandidate[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -77,166 +58,105 @@ export function Suggestions({ dense = false }: Props) {
     setItems((prev) => (prev ? prev.filter((p) => p.domain !== c.domain) : prev));
   };
 
-  // Dense mode: 2-col grid since the section sits in a 50% column on lg+.
-  // Roomy mode: full-width row across the dashboard.
-  const gridCols = dense
-    ? { xs: '1fr', sm: 'repeat(2, 1fr)' }
-    : {
-        xs: '1fr',
-        sm: 'repeat(2, 1fr)',
-        md: 'repeat(3, 1fr)',
-        lg: 'repeat(4, 1fr)',
-        xl: 'repeat(5, 1fr)',
-      };
-  const cardPadding = dense ? 1.5 : 2;
-  const cardMinHeight = dense ? 84 : 104;
-
   return (
-    <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 1.5, gap: 1 }}>
-        <Typography variant="h6" sx={{ fontWeight: 500 }}>
-          {t('sections.suggestions')}
-        </Typography>
-        <Box sx={{ flex: 1 }} />
-        <Tooltip title={t('actions.refresh')}>
-          <IconButton onClick={() => void refresh()} size="small" sx={{ p: 0.5 }}>
-            <RefreshIcon sx={{ fontSize: 18 }} />
-          </IconButton>
-        </Tooltip>
-      </Box>
-      <Box
-        sx={{
-          display: 'grid',
-          gap: dense ? 1.5 : 2,
-          gridTemplateColumns: gridCols,
-        }}
-      >
-        {loading && items === null
-          ? Array.from({ length: dense ? 4 : 5 }, (_, i) => (
-              <Skeleton
-                key={i}
-                variant="rounded"
-                height={cardMinHeight}
-                sx={{ borderRadius: 2 }}
-              />
-            ))
-          : items && items.length > 0
-            ? items.map((c) => (
-                <Card
-                  key={c.domain}
-                  sx={{
-                    p: cardPadding,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: dense ? 0.75 : 1.25,
-                    minHeight: cardMinHeight,
-                    cursor: 'pointer',
-                    transition:
-                      'transform 200ms cubic-bezier(0.2, 0, 0, 1), background-color 200ms cubic-bezier(0.2, 0, 0, 1)',
-                    '&:hover': {
-                      transform: 'translateY(-2px)',
-                      backgroundColor: 'var(--mui-palette-action-hover)',
-                    },
-                  }}
-                  onClick={() => onOpen(c)}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Avatar
-                      src={favicon(c.url)}
-                      variant="rounded"
-                      sx={{
-                        width: dense ? 22 : 28,
-                        height: dense ? 22 : 28,
-                        bgcolor: 'transparent',
-                      }}
-                    />
-                    <Typography
-                      sx={{
-                        flex: 1,
-                        minWidth: 0,
-                        fontSize: dense ? 13 : 14,
-                        fontWeight: 500,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
+    <Section
+      title={t('sections.suggestions')}
+      action={
+        <IconButton size="small" aria-label={t('actions.refresh')} onClick={() => void refresh()} disabled={loading}>
+          <RefreshIcon sx={{ fontSize: 18 }} />
+        </IconButton>
+      }
+    >
+      {items === null ? (
+        <Box sx={gridSx}>
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} variant="rounded" height={56} sx={{ borderRadius: '10px', bgcolor: 'action.hover' }} />
+          ))}
+        </Box>
+      ) : items.length === 0 ? (
+        <Learning ready={summary?.recommendationsReady ?? false} events={summary?.eventCount ?? 0} />
+      ) : (
+        <Box sx={gridSx}>
+          {items.map((c) => {
+            const pinned = isPinned(c.url);
+            const named = c.title && c.title !== c.domain;
+            return (
+              <Box
+                key={c.domain}
+                className="augur-row"
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  height: 56,
+                  pl: 1.25,
+                  pr: 0.5,
+                  borderRadius: '10px',
+                  backgroundColor: 'rgba(8, 16, 26, 0.2)',
+                  transition: 'background-color 120ms ease',
+                  '&:hover': { backgroundColor: 'rgba(8, 16, 26, 0.36)' },
+                }}
+              >
+                <Box component="button" type="button" onClick={() => void onOpen(c)} sx={{ ...rowButtonSx, height: '100%' }}>
+                  <SiteIcon plate size={18} src={faviconFor(c.url)} />
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography component="span" sx={{ display: 'block', fontSize: 14, fontWeight: 600, lineHeight: 1.35, ...clipSx }}>
                       {c.title || c.domain}
                     </Typography>
-                    <Tooltip title={isPinned(c.url) ? t('pins.unpin') : t('pins.pin')}>
-                      <IconButton
-                        size="small"
-                        sx={{
-                          p: 0.25,
-                          color: isPinned(c.url) ? 'primary.main' : 'inherit',
-                        }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (isPinned(c.url)) {
-                            void pinRemove(c.url);
-                          } else {
-                            void pinAdd({ url: c.url, title: c.title || c.domain });
-                          }
-                        }}
-                      >
-                        {isPinned(c.url) ? (
-                          <PushPinIcon sx={{ fontSize: 16 }} />
-                        ) : (
-                          <PushPinOutlinedIcon sx={{ fontSize: 16 }} />
-                        )}
-                      </IconButton>
-                    </Tooltip>
-                    <Tooltip title={t('actions.dismiss')}>
-                      <IconButton
-                        size="small"
-                        sx={{ p: 0.25 }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void onDismiss(c);
-                        }}
-                      >
-                        <CloseIcon sx={{ fontSize: 16 }} />
-                      </IconButton>
-                    </Tooltip>
+                    {/* Why it's here, in one quiet line. */}
+                    <Typography component="span" sx={{ display: 'block', fontSize: 12.5, lineHeight: 1.35, color: 'text.secondary', ...clipSx }}>
+                      {[
+                        named ? c.domain : null,
+                        t(`reasons.${c.reason}`, { defaultValue: c.reason }),
+                        c.score >= STRONG ? t('confidence.high') : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Typography>
                   </Box>
-                  {/* Why it's suggested, in one quiet line — the domain
-                      only when the title isn't already the domain. Two
-                      pill chips per card were the loudest thing on it. */}
-                  <Typography
-                    sx={{
-                      fontSize: dense ? 12 : 12.5,
-                      color: 'text.secondary',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                      mt: 'auto',
-                    }}
+                </Box>
+                <Box className="augur-actions" sx={{ display: 'flex', flexShrink: 0 }}>
+                  <RowAction
+                    label={pinned ? t('pins.unpin') : t('pins.pin')}
+                    active={pinned}
+                    onClick={() =>
+                      void (pinned ? pinRemove(c.url) : pinAdd({ url: c.url, title: c.title || c.domain }))
+                    }
                   >
-                    {[
-                      c.title && c.title !== c.domain ? c.domain : null,
-                      t(`reasons.${c.reason}`, { defaultValue: c.reason }),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    {confidenceTier(c.score) === 'high' && (
-                      <Box component="span" sx={{ color: 'primary.main', fontWeight: 500 }}>
-                        {' · '}
-                        {t('confidence.high')}
-                      </Box>
-                    )}
-                  </Typography>
-                </Card>
-              ))
-            : (
-                <LearningEmptyState
-                  summary={summary}
-                  ready={summary?.recommendationsReady ?? false}
-                  readyMessage={t('suggestions.readyEmpty')}
-                  warmupMessage={t('suggestions.warmup')}
-                  icon={<AutoAwesomeIcon />}
-                />
-              )}
-      </Box>
+                    {pinned ? <PushPinIcon /> : <PushPinOutlinedIcon />}
+                  </RowAction>
+                  <RowAction label={t('actions.dismiss')} onClick={() => void onDismiss(c)}>
+                    <CloseIcon />
+                  </RowAction>
+                </Box>
+              </Box>
+            );
+          })}
+        </Box>
+      )}
+    </Section>
+  );
+}
+
+function Learning({ ready, events }: { ready: boolean; events: number }) {
+  const { t } = useTranslation();
+  return (
+    <Box sx={{ maxWidth: 560, py: 0.5 }}>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        {ready ? t('suggestions.readyEmpty') : t('suggestions.warmup')}
+      </Typography>
+      {!ready && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1 }}>
+          <LinearProgress
+            variant="determinate"
+            aria-label={t('learning.progress')}
+            value={Math.min(100, (events / WARMUP_EVENTS) * 100)}
+            sx={{ flex: 1, height: 4, borderRadius: 999, bgcolor: 'action.hover' }}
+          />
+          <Typography className="augur-num" sx={{ fontSize: 12.5, color: 'text.secondary' }}>
+            {t('learning.count', { current: events, target: WARMUP_EVENTS })}
+          </Typography>
+        </Box>
+      )}
     </Box>
   );
 }

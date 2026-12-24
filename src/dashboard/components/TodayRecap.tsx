@@ -59,7 +59,6 @@ export function TodayRecap() {
       aria-label={t('today.title')}
       sx={{
         m: 0,
-        px: 0.5,
         display: 'flex',
         flexWrap: 'wrap',
         columnGap: 2.5,

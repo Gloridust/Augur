@@ -1,51 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Avatar,
-  Box,
-  Button,
-  Card,
-  Chip,
-  IconButton,
-  Stack,
-  Tooltip,
-  Typography,
-} from '@mui/material';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import DeleteIcon from '@mui/icons-material/Delete';
-import RefreshIcon from '@mui/icons-material/Refresh';
-import InventoryIcon from '@mui/icons-material/Inventory2';
+import { Box, Button, Typography } from '@mui/material';
+import DeleteIcon from '@mui/icons-material/DeleteOutline';
 import type { StashedTab } from '../../shared/types';
 import {
   deleteStashedItems,
   listStashedItems,
   unstashItem,
 } from '../api/recommendations';
+import { clipSx, faviconFor, relativeTime, RowAction, rowButtonSx, rowSx, Section, SiteIcon } from './ui';
 
-function favicon(s: StashedTab): string | undefined {
-  if (s.favIconUrl) return s.favIconUrl;
-  try {
-    return `https://www.google.com/s2/favicons?sz=64&domain=${new URL(s.url).hostname}`;
-  } catch {
-    return undefined;
-  }
-}
+// What fits beside the tab list; the rest is one click away.
+const SHOWN = 8;
 
-function relativeTime(ts: number, locale: string): string {
-  const ms = Date.now() - ts;
-  const fmt = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  const min = ms / 60_000;
-  if (min < 1) return fmt.format(0, 'minute');
-  if (min < 60) return fmt.format(-Math.round(min), 'minute');
-  const hr = min / 60;
-  if (hr < 24) return fmt.format(-Math.round(hr), 'hour');
-  return fmt.format(-Math.round(hr / 24), 'day');
+// Broadcast helper — sections that move tabs into stash call this so the
+// stash list refreshes immediately without waiting for the next mount.
+export function notifyStashChanged(): void {
+  window.dispatchEvent(new Event('augur:stash-changed'));
 }
 
 export function StashSection() {
   const { t, i18n } = useTranslation();
   const [items, setItems] = useState<StashedTab[]>([]);
   const [busy, setBusy] = useState(false);
+  const [all, setAll] = useState(false);
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -91,99 +69,50 @@ export function StashSection() {
     }
   };
 
+  const shown = all ? items : items.slice(0, SHOWN);
   return (
-    <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', mb: 2, gap: 1, flexWrap: 'wrap' }}>
-        <InventoryIcon sx={{ color: 'text.secondary' }} />
-        <Typography variant="h6" sx={{ fontWeight: 500 }}>{t('sections.stash')}</Typography>
-        <Chip label={items.length} size="small" />
-        <Box sx={{ flex: 1 }} />
-        <Button onClick={onOpenAll} variant="outlined" disabled={busy}>
+    <Section
+      title={t('sections.stash')}
+      note={items.length}
+      action={
+        <Button size="small" variant="text" onClick={onOpenAll} disabled={busy}>
           {t('stash.openAll')}
         </Button>
-        <Tooltip title={t('actions.refresh')}>
-          <IconButton onClick={refresh} size="small">
-            <RefreshIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      </Box>
-
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 1.5,
-          gridTemplateColumns: {
-            xs: '1fr',
-            sm: 'repeat(2, 1fr)',
-            md: 'repeat(3, 1fr)',
-            lg: 'repeat(4, 1fr)',
-            xl: 'repeat(5, 1fr)',
-          },
-        }}
-      >
-        {items.map((item) => (
-          <Card
-            key={item.id}
-            sx={{
-              p: 1.5,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1.5,
-              backgroundColor: 'rgba(98, 91, 113, 0.04)',
-            }}
+      }
+    >
+      {shown.map((item) => (
+        <Box key={item.id} className="augur-row" sx={rowSx}>
+          <Box
+            component="button"
+            type="button"
+            title={`${t('stash.open')}\n${item.title}\n${item.url}`}
+            onClick={() => void onOpen(item)}
+            sx={rowButtonSx}
           >
-            <Avatar
-              src={favicon(item)}
-              variant="rounded"
-              sx={{ width: 32, height: 32, bgcolor: 'transparent' }}
-            />
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography
-                variant="body2"
-                sx={{
-                  fontWeight: 500,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-                title={item.title}
-              >
+            <SiteIcon src={faviconFor(item.url, item.favIconUrl)} />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography component="span" sx={{ display: 'block', fontSize: 13.5, lineHeight: 1.35, ...clipSx }}>
                 {item.title}
               </Typography>
-              <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.25 }}>
-                <Typography variant="caption" color="text.secondary">
-                  {item.domain}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  · {relativeTime(item.stashedAt, i18n.language)}
-                </Typography>
-                {item.source === 'cleanup' && (
-                  <Chip
-                    label={t('stash.fromCleanup')}
-                    size="small"
-                    sx={{ height: 18, fontSize: 10 }}
-                  />
-                )}
-              </Stack>
+              <Typography component="span" sx={{ display: 'block', fontSize: 12, lineHeight: 1.35, color: 'text.secondary', ...clipSx }}>
+                {[item.domain, relativeTime(item.stashedAt, i18n.language), item.source === 'cleanup' ? t('stash.fromCleanup') : null]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Typography>
             </Box>
-            <Tooltip title={t('stash.delete')}>
-              <IconButton size="small" onClick={() => onDelete(item)}>
-                <DeleteIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title={t('stash.open')}>
-              <IconButton size="small" onClick={() => onOpen(item)} color="primary">
-                <OpenInNewIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          </Card>
-        ))}
-      </Box>
-    </Box>
+          </Box>
+          <Box className="augur-actions" sx={{ flexShrink: 0 }}>
+            <RowAction label={t('stash.delete')} onClick={() => void onDelete(item)}>
+              <DeleteIcon />
+            </RowAction>
+          </Box>
+        </Box>
+      ))}
+      {items.length > SHOWN && (
+        <Button size="small" variant="text" onClick={() => setAll(!all)} sx={{ mt: 0.5, ml: -1 }}>
+          {all ? t('stash.showLess') : t('stash.showAll', { count: items.length })}
+        </Button>
+      )}
+    </Section>
   );
-}
-
-// Dispatch on stash mutations so the section stays in sync without polling.
-export function notifyStashChanged(): void {
-  window.dispatchEvent(new Event('augur:stash-changed'));
 }

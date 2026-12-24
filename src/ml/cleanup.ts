@@ -8,6 +8,7 @@ import type {
   TabRuntimeState,
 } from '../shared/types';
 import { getIdleState, getStateMap } from '../background/state';
+import { adoptedState } from '../background/tabstate';
 import { getDomainStats } from './aggregate';
 import { clusterByEmbedding, type ClusterMember } from './cluster';
 import { getEmbedding } from './embedding-train';
@@ -239,11 +240,11 @@ export async function scoreCleanupCandidates(
     if (dashboardUrlMatch(tab.url)) continue; // Never suggest closing the dashboard itself.
     const domain = extractDomain(tab.url);
     if (!domain) continue;
-    const state = stateMap[tab.id];
-    if (state) {
-      const ageMs = now - state.openedAt;
-      if (ageMs < MIN_TAB_AGE_FOR_SUGGEST_MS) continue;
-    }
+    // Right after Chrome starts, the new-tab page can ask before the worker
+    // has adopted the restored tabs. Without a state they all counted as
+    // "never viewed", which Declutter ticks for closing.
+    const state = stateMap[tab.id] ?? adoptedState(tab, now);
+    if (now - state.openedAt < MIN_TAB_AGE_FOR_SUGGEST_MS) continue;
     const stats = await getDomainStats(domain);
     const otherOpens = Array.from(engagedOpenDomains).filter((d) => d !== domain);
     const embedSim = embedding.meanCosine(domain, otherOpens);

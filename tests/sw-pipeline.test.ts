@@ -188,3 +188,14 @@ describe('startup + badge', () => {
     expect(w.mock.badge.text).toBe('1'); // only old.com (30h idle); recent.com 3h idle is not stale
   });
 });
+
+describe('cleanup before the worker has caught up', () => {
+  it('does not call a restored tab "never viewed" when its state is missing', async () => {
+    const w = await freshWorld();
+    const { cleanupSweep } = await import('../src/ml/cleanup');
+    w.mock.tabs.set(1, { id: 1, windowId: 1, url: 'https://a.com/', lastAccessed: Date.now() - 48 * HOUR } as never);
+    w.mock.tabs.set(2, { id: 2, windowId: 1, url: 'https://b.com/', lastAccessed: Date.now() - 5_000 } as never);
+    const { candidates } = await cleanupSweep(await w.c.tabs.query({}));
+    expect(candidates.map((c) => [c.tab.id, c.tier])).toEqual([[1, 'stale_day']]);
+  });
+});

@@ -1,5 +1,6 @@
 import { db, dropCoveredBootstrapEvents, extractDomain, MAINTENANCE_REBUILD_KEY } from '../shared/db';
-import type { OpenSource, TabEvent, TabRuntimeState } from '../shared/types';
+import { adoptedState, freshState } from './tabstate';
+import type { OpenSource, TabEvent } from '../shared/types';
 import {
   decayAndPrune,
   getDomainStats,
@@ -230,21 +231,6 @@ function classifyOpenSource(tab: chrome.tabs.Tab): OpenSource {
   return 'direct';
 }
 
-function freshState(tab: chrome.tabs.Tab, ts: number): TabRuntimeState {
-  return {
-    tabId: tab.id ?? -1,
-    url: tab.url ?? '',
-    domain: extractDomain(tab.url),
-    title: tab.title,
-    openedAt: ts,
-    focusMs: 0,
-    focusCount: 0,
-    pinned: tab.pinned ?? false,
-    groupId: tab.groupId ?? -1,
-    navigationCount: 0,
-  };
-}
-
 async function endFocusSegment(tabId: number, ts: number): Promise<void> {
   const state = await getTabState(tabId);
   if (!state || state.focusedAt === undefined) return;
@@ -363,14 +349,7 @@ async function reconcileOpenTabs(): Promise<void> {
         title: tab.title ?? prev.title,
       };
     } else {
-      const lastAccessed = (tab as chrome.tabs.Tab & { lastAccessed?: number }).lastAccessed;
-      const fresh = freshState(tab, ts);
-      if (lastAccessed && lastAccessed < ts) {
-        fresh.openedAt = lastAccessed;
-        fresh.lastFocusedAt = lastAccessed;
-        fresh.focusCount = 1;
-      }
-      next[tab.id] = fresh;
+      next[tab.id] = adoptedState(tab, ts);
     }
   }
   await replaceStateMap(next);

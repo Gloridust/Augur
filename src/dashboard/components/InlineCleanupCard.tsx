@@ -1,20 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Avatar,
-  Box,
-  Button,
-  Card,
-  Chip,
-  IconButton,
-  Stack,
-  Tooltip,
-  Typography,
-} from '@mui/material';
+import { Box, Button, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import CheckIcon from '@mui/icons-material/Check';
-import InventoryIcon from '@mui/icons-material/Inventory2';
-import CleaningServicesIcon from '@mui/icons-material/CleaningServices';
+import BookmarkIcon from '@mui/icons-material/BookmarkAddedOutlined';
+import InventoryIcon from '@mui/icons-material/Inventory2Outlined';
 import { extractDomain } from '../../shared/db';
 import type { CleanupCandidate } from '../../shared/types';
 import { callRpc } from '../../shared/rpc';
@@ -27,29 +16,9 @@ import { notifyStashChanged } from './StashSection';
 import { isCleanupSuppressed, suppressCleanup } from '../cleanupSuppression';
 import { toast } from './Toaster';
 import { onTabActivity } from '../liveRefresh';
+import { clipSx, faviconFor, formatDuration, RowAction, rowSx, Section, SiteIcon } from './ui';
 
-function fmtDuration(ms: number, t: (k: string, opts?: Record<string, unknown>) => string): string {
-  if (ms < 60_000) return t('duration.seconds', { count: Math.round(ms / 1000) });
-  if (ms < 60 * 60_000) return t('duration.minutes', { count: Math.round(ms / 60_000) });
-  if (ms < 24 * 60 * 60_000) return t('duration.hours', { count: Math.round(ms / 3_600_000) });
-  return t('duration.days', { count: Math.round(ms / 86_400_000) });
-}
-
-function favicon(tab: chrome.tabs.Tab): string | undefined {
-  if (tab.favIconUrl) return tab.favIconUrl;
-  try {
-    return tab.url
-      ? `https://www.google.com/s2/favicons?sz=64&domain=${new URL(tab.url).hostname}`
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-// Lives at the top of TabWall. Visually distinct (amber accent, ⚠️ chip)
-// but uses the same row density as the rest of the tab list — cleanup is a
-// high-frequency action, so it should feel like part of the tab list, not a
-// detour to a separate page.
+// The few tabs the model is surest about, with keep / stash / close on each.
 export function InlineCleanupCard() {
   const { t } = useTranslation();
   const [items, setItems] = useState<CleanupCandidate[] | null>(null);
@@ -134,140 +103,39 @@ export function InlineCleanupCard() {
   };
 
   return (
-    <Card
-      sx={{
-        mb: 1.5,
-        p: 1.25,
-        position: 'relative',
-        overflow: 'hidden',
-        // Amber accent so cleanup rows are visually distinct from the
-        // neutral domain cards below, without being alarming.
-        backgroundColor: 'rgba(217, 119, 6, 0.06)',
-        borderColor: 'rgba(217, 119, 6, 0.30)',
-      }}
-    >
-      <Box
-        aria-hidden
-        sx={{
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: 3,
-          backgroundColor: 'rgba(217, 119, 6, 0.7)',
-        }}
-      />
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          mb: 0.75,
-          pl: 0.5,
-        }}
-      >
-        <CleaningServicesIcon sx={{ fontSize: 16, color: 'rgba(217, 119, 6, 0.9)' }} />
-        <Typography sx={{ fontSize: 13, fontWeight: 500 }}>
-          {t('sections.cleanup')}
-        </Typography>
-        <Chip
-          size="small"
-          label={items.length}
-          sx={{
-            height: 18,
-            fontSize: 10,
-            backgroundColor: 'rgba(217, 119, 6, 0.15)',
-            color: 'rgba(217, 119, 6, 1)',
-          }}
-        />
-        <Box sx={{ flex: 1 }} />
-        <Button
-          size="small"
-          onClick={acceptAll}
-          variant="text"
-          color="warning"
-          startIcon={<CheckIcon sx={{ fontSize: 14 }} />}
-          disabled={busy}
-          sx={{ fontSize: 12, py: 0.25 }}
-        >
+    <Section
+      title={t('sections.cleanup')}
+      note={items.length}
+      action={
+        <Button size="small" variant="text" onClick={acceptAll} disabled={busy}>
           {t('cleanup.acceptAll')}
         </Button>
-      </Box>
-      <Stack spacing={0}>
-        {items.map((c) => {
-          const domain = extractDomain(c.tab.url);
-          return (
-            <Box
-              key={c.tab.id}
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 0.85,
-                px: 0.75,
-                py: 0.5,
-                borderRadius: 1.5,
-                '&:hover': {
-                  backgroundColor: 'rgba(217, 119, 6, 0.08)',
-                },
-              }}
-            >
-              <Avatar
-                src={favicon(c.tab)}
-                variant="rounded"
-                sx={{ width: 16, height: 16, bgcolor: 'transparent' }}
-              />
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography
-                  sx={{
-                    fontSize: 13,
-                    fontWeight: 500,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    lineHeight: 1.2,
-                  }}
-                  title={c.tab.title ?? c.tab.url}
-                >
-                  {c.tab.title || c.tab.url}
-                </Typography>
-                <Typography
-                  sx={{
-                    fontSize: 10,
-                    color: 'text.secondary',
-                    lineHeight: 1.2,
-                    mt: 0.1,
-                  }}
-                >
-                  {domain} · {fmtDuration(c.features.timeSinceFocusMs, t)} ·{' '}
-                  {t(`reasons.${c.reason}`, { defaultValue: c.reason })}
-                </Typography>
-              </Box>
-              <Tooltip title={t('cleanup.dismiss')}>
-                <IconButton size="small" onClick={() => onDismiss(c)} sx={{ p: 0.25 }}>
-                  <CloseIcon sx={{ fontSize: 14 }} />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title={t('cleanup.stash')}>
-                <IconButton size="small" onClick={() => onStash(c)} sx={{ p: 0.25 }}>
-                  <InventoryIcon sx={{ fontSize: 14 }} />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title={t('cleanup.close')}>
-                <IconButton
-                  size="small"
-                  onClick={() => onAccept(c)}
-                  sx={{
-                    p: 0.25,
-                    color: 'rgba(217, 119, 6, 0.9)',
-                  }}
-                >
-                  <CheckIcon sx={{ fontSize: 14 }} />
-                </IconButton>
-              </Tooltip>
-            </Box>
-          );
-        })}
-      </Stack>
-    </Card>
+      }
+    >
+      {items.map((c) => (
+        <Box key={c.tab.id} className="augur-row" sx={{ ...rowSx, minHeight: 46 }}>
+          <SiteIcon src={faviconFor(c.tab.url, c.tab.favIconUrl)} />
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography title={c.tab.title ?? c.tab.url} sx={{ fontSize: 13.5, lineHeight: 1.35, ...clipSx }}>
+              {c.tab.title || c.tab.url}
+            </Typography>
+            <Typography sx={{ fontSize: 12, lineHeight: 1.35, color: 'text.secondary', ...clipSx }}>
+              {formatDuration(c.features.timeSinceFocusMs, t)} · {t(`reasons.${c.reason}`, { defaultValue: c.reason })}
+            </Typography>
+          </Box>
+          <Box sx={{ display: 'flex', flexShrink: 0 }}>
+            <RowAction label={t('cleanup.dismiss')} onClick={() => void onDismiss(c)}>
+              <BookmarkIcon />
+            </RowAction>
+            <RowAction label={t('cleanup.stash')} onClick={() => void onStash(c)}>
+              <InventoryIcon />
+            </RowAction>
+            <RowAction label={t('cleanup.close')} onClick={() => void onAccept(c)}>
+              <CloseIcon />
+            </RowAction>
+          </Box>
+        </Box>
+      ))}
+    </Section>
   );
 }

@@ -1,30 +1,15 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Avatar,
-  Box,
-  IconButton,
-  Stack,
-  Tooltip,
-  Typography,
-} from '@mui/material';
+import { Box, IconButton, Tooltip } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import type { PinnedItem } from '../../shared/types';
 import { usePins } from '../hooks/usePins';
 import { markManualReorder } from '../hooks/useSmartPinSort';
 import { openUrlViaSw } from '../api/recommendations';
+import { clipSx, faviconFor, rowButtonSx, SiteIcon } from './ui';
 
-function favicon(item: PinnedItem): string | undefined {
-  if (item.favIconUrl) return item.favIconUrl;
-  try {
-    return `https://www.google.com/s2/favicons?sz=64&domain=${new URL(item.url).hostname}`;
-  } catch {
-    return undefined;
-  }
-}
-
-// One pinned site, rendered as a draggable pill.
+// One pinned site, draggable to reorder.
 function PinChip({
   item,
   onOpen,
@@ -46,9 +31,11 @@ function PinChip({
   isDragging: boolean;
   isDropTarget: boolean;
 }) {
+  const { t } = useTranslation();
   return (
     <Box
       draggable
+      className="augur-row"
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', item.key);
@@ -64,65 +51,47 @@ function PinChip({
         onDrop();
       }}
       onDragEnd={onDragEnd}
-      onClick={onOpen}
       sx={{
         flexShrink: 0,
+        position: 'relative',
         display: 'flex',
         alignItems: 'center',
-        gap: 0.75,
-        height: 34,
-        pl: 0.75,
-        pr: 0.5,
-        borderRadius: 999,
-        backgroundColor: 'var(--mui-palette-background-paper)',
-        border: '1px solid var(--mui-palette-divider)',
-        cursor: 'pointer',
+        borderRadius: '10px',
         opacity: isDragging ? 0.4 : 1,
-        // Subtle drop indicator on the leading edge of the target chip.
-        boxShadow: isDropTarget
-          ? 'inset 3px 0 0 var(--mui-palette-primary-main)'
-          : 'none',
-        transition: 'background-color 150ms ease, border-color 150ms ease',
-        '&:hover': {
-          backgroundColor: 'var(--mui-palette-action-hover)',
-          borderColor: 'rgba(31, 30, 27, 0.18)',
-        },
-        '& .pin-close': {
-          opacity: 0,
-          transition: 'opacity 120ms ease',
-        },
-        '&:hover .pin-close': { opacity: 1 },
+        // Where it would land.
+        boxShadow: isDropTarget ? 'inset 2px 0 0 #fff' : 'none',
+        transition: 'background-color 120ms ease',
+        '&:hover': { backgroundColor: 'action.hover' },
       }}
-      title={item.title || item.url}
     >
-      <Avatar
-        src={favicon(item)}
-        variant="rounded"
-        sx={{ width: 18, height: 18, bgcolor: 'transparent' }}
-      />
-      <Typography
-        sx={{
-          fontSize: 13,
-          fontWeight: 500,
-          maxWidth: 160,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          userSelect: 'none',
-        }}
+      <Box
+        component="button"
+        type="button"
+        onClick={onOpen}
+        title={item.title || item.url}
+        sx={{ ...rowButtonSx, gap: 1, height: 40, pl: 0.75, pr: 1.5, borderRadius: '10px' }}
       >
-        {item.title || item.domain}
-      </Typography>
+        <SiteIcon plate size={18} src={faviconFor(item.url, item.favIconUrl)} />
+        <Box component="span" sx={{ fontSize: 13.5, fontWeight: 500, maxWidth: 150, ...clipSx }}>
+          {item.title || item.domain}
+        </Box>
+      </Box>
       <IconButton
         size="small"
-        className="pin-close"
-        onClick={(e) => {
-          e.stopPropagation();
-          onUnpin();
+        className="augur-actions"
+        aria-label={`${t('pins.unpin')} · ${item.title || item.domain}`}
+        onClick={onUnpin}
+        sx={{
+          position: 'absolute',
+          top: -4,
+          right: -4,
+          p: '3px',
+          color: 'var(--sky)',
+          backgroundColor: '#fff',
+          '&:hover': { backgroundColor: '#fff' },
         }}
-        sx={{ p: 0.25, ml: 0.25 }}
       >
-        <CloseIcon sx={{ fontSize: 14 }} />
+        <CloseIcon sx={{ fontSize: 12 }} />
       </IconButton>
     </Box>
   );
@@ -133,7 +102,6 @@ export function PinsRow() {
   const { pins, smartSortApplied, remove, reorder } = usePins({ ranked: true });
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
   const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
-  const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   if (pins.length === 0) return null;
 
@@ -164,68 +132,41 @@ export function PinsRow() {
   };
 
   return (
-    <Box>
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          mb: 0.75,
-          minHeight: 22,
-          color: 'text.secondary',
-        }}
-      >
-        <Typography variant="caption" sx={{ letterSpacing: '0.04em', fontWeight: 500 }}>
-          {t('pins.heading')}
-        </Typography>
-        {smartSortApplied && (
-          <Tooltip title={t('pins.smartSortHint')}>
-            <Stack direction="row" alignItems="center" spacing={0.25} sx={{ color: 'primary.main' }}>
-              <AutoAwesomeIcon sx={{ fontSize: 12 }} />
-              <Typography variant="caption" sx={{ fontSize: 11 }}>
-                {t('pins.smartSortBadge')}
-              </Typography>
-            </Stack>
-          </Tooltip>
-        )}
-      </Box>
-
-      <Box
-        ref={scrollerRef}
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          overflowX: 'auto',
-          overflowY: 'visible',
-          pb: 0.5,
-          // Hide the horizontal scrollbar but keep wheel/touch scroll working.
-          '&::-webkit-scrollbar': { height: 6 },
-          '&::-webkit-scrollbar-thumb': {
-            background: 'rgba(31, 30, 27, 0.16)',
-            borderRadius: 999,
-          },
-        }}
-        onDragOver={(e) => e.preventDefault()}
-      >
-        {pins.map((p) => (
-          <PinChip
-            key={p.key}
-            item={p}
-            isDragging={draggingKey === p.key}
-            isDropTarget={dropTargetKey === p.key && draggingKey !== null && draggingKey !== p.key}
-            onOpen={() => void openUrlViaSw(p.url)}
-            onUnpin={() => void remove(p.key)}
-            onDragStart={() => setDraggingKey(p.key)}
-            onDragOver={() => setDropTargetKey(p.key)}
-            onDrop={() => onDrop(p.key)}
-            onDragEnd={() => {
-              setDraggingKey(null);
-              setDropTargetKey(null);
-            }}
-          />
-        ))}
-      </Box>
+    <Box
+      component="nav"
+      aria-label={t('pins.heading')}
+      onDragOver={(e) => e.preventDefault()}
+      sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5, mx: -0.75 }}
+    >
+      {pins.map((p) => (
+        <PinChip
+          key={p.key}
+          item={p}
+          isDragging={draggingKey === p.key}
+          isDropTarget={dropTargetKey === p.key && draggingKey !== null && draggingKey !== p.key}
+          onOpen={() => void openUrlViaSw(p.url)}
+          onUnpin={() => void remove(p.key)}
+          onDragStart={() => setDraggingKey(p.key)}
+          onDragOver={() => setDropTargetKey(p.key)}
+          onDrop={() => onDrop(p.key)}
+          onDragEnd={() => {
+            setDraggingKey(null);
+            setDropTargetKey(null);
+          }}
+        />
+      ))}
+      {smartSortApplied && (
+        <Tooltip title={t('pins.smartSortHint')}>
+          <Box
+            component="span"
+            tabIndex={0}
+            aria-label={t('pins.smartSortBadge')}
+            sx={{ display: 'flex', p: 1, color: 'text.secondary' }}
+          >
+            <AutoAwesomeIcon sx={{ fontSize: 15 }} />
+          </Box>
+        </Tooltip>
+      )}
     </Box>
   );
 }

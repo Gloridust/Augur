@@ -1,11 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Avatar,
   Box,
   Button,
-  Card,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -18,9 +15,6 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import LayersIcon from '@mui/icons-material/Layers';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import OpenInBrowserIcon from '@mui/icons-material/OpenInBrowser';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import SaveIcon from '@mui/icons-material/Save';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
@@ -40,20 +34,12 @@ import {
 } from '../api/recommendations';
 import { useTabs } from '../hooks/useTabs';
 import { toast } from './Toaster';
+import { clipSx, faviconFor, relativeTime, RowAction, rowButtonSx, rowSx, Section, SiteIcon } from './ui';
 
 // Saved from somewhere else on the page (the assistant).
 const CHANGED = 'augur:workspaces-changed';
 export function notifyWorkspacesChanged(): void {
   window.dispatchEvent(new Event(CHANGED));
-}
-
-function favicon(t: WorkspaceTab): string {
-  if (t.favIconUrl) return t.favIconUrl;
-  try {
-    return `https://www.google.com/s2/favicons?sz=64&domain=${new URL(t.url).hostname}`;
-  } catch {
-    return '';
-  }
 }
 
 export function tabsFromCurrent(tabs: chrome.tabs.Tab[]): WorkspaceTab[] {
@@ -65,17 +51,6 @@ export function tabsFromCurrent(tabs: chrome.tabs.Tab[]): WorkspaceTab[] {
       favIconUrl: t.favIconUrl,
       pinned: !!t.pinned,
     }));
-}
-
-function relativeTime(ts: number, locale: string): string {
-  const ms = Date.now() - ts;
-  const fmt = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
-  const min = ms / 60_000;
-  if (min < 1) return fmt.format(0, 'minute');
-  if (min < 60) return fmt.format(-Math.round(min), 'minute');
-  const hr = min / 60;
-  if (hr < 24) return fmt.format(-Math.round(hr), 'hour');
-  return fmt.format(-Math.round(hr / 24), 'day');
 }
 
 interface SaveDialogProps {
@@ -129,7 +104,7 @@ function SaveDialog({ open, onClose, defaultName, tabs, onSaved }: SaveDialogPro
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth slotProps={{ paper: { sx: { borderRadius: 4 } } }}>
+    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
       <DialogTitle>{t('workspaces.saveTitle')}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
@@ -252,149 +227,70 @@ export function WorkspacesSection() {
   if (items.length === 0 && candidate.length === 0) return null;
 
   return (
-    <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
-        <LayersIcon sx={{ color: 'text.secondary' }} />
-        <Typography variant="h6" sx={{ fontWeight: 500 }}>{t('sections.workspaces')}</Typography>
-        {items.length > 0 && <Chip label={items.length} size="small" />}
-        <Box sx={{ flex: 1 }} />
-        <Button
-          variant="outlined"
-          startIcon={<SaveIcon />}
-          onClick={() => setSaveOpen(true)}
-          disabled={candidate.length === 0}
-        >
-          {t('workspaces.saveCurrent')}
-        </Button>
-      </Box>
-
-      {items.length === 0 ? (
-        <Card sx={{ p: 4, textAlign: 'center', borderStyle: 'dashed' }}>
-          <Typography variant="body2" color="text.secondary">
-            {t('workspaces.empty')}
-          </Typography>
-        </Card>
-      ) : (
-        <Box
-          sx={{
-            display: 'grid',
-            gap: 2,
-            gridTemplateColumns: {
-              xs: '1fr',
-              sm: 'repeat(2, 1fr)',
-              md: 'repeat(3, 1fr)',
-              lg: 'repeat(4, 1fr)',
-              xl: 'repeat(5, 1fr)',
-            },
-          }}
-        >
-          {items.map((ws) => (
-            <Card key={ws.id} sx={{ p: 2 }}>
-              <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography
-                    variant="subtitle1"
-                    sx={{
-                      fontWeight: 500,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {ws.name}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {t('workspaces.tabCount', { count: ws.tabs.length })} ·{' '}
-                    {relativeTime(ws.updatedAt, i18n.language)}
-                  </Typography>
-                </Box>
-                <IconButton
-                  size="small"
-                  onClick={(e) => setMenuFor({ ws, anchor: e.currentTarget })}
-                  aria-label={t('workspaces.menu')}
-                >
-                  <MoreVertIcon fontSize="small" />
-                </IconButton>
-              </Box>
-
-              <Stack direction="row" spacing={-0.5} sx={{ my: 1.5 }}>
-                {ws.tabs.slice(0, 6).map((tt, i) => (
-                  <Avatar
-                    key={i}
-                    src={favicon(tt)}
-                    variant="rounded"
-                    sx={{
-                      width: 28,
-                      height: 28,
-                      bgcolor: 'transparent',
-                      border: '2px solid var(--mui-palette-background-paper)',
-                    }}
-                  />
-                ))}
-                {ws.tabs.length > 6 && (
-                  <Avatar
-                    variant="rounded"
-                    sx={{
-                      width: 28,
-                      height: 28,
-                      fontSize: 11,
-                      border: '2px solid var(--mui-palette-background-paper)',
-                      bgcolor: 'var(--mui-palette-action-selected)',
-                      color: 'text.primary',
-                    }}
-                  >
-                    +{ws.tabs.length - 6}
-                  </Avatar>
-                )}
-              </Stack>
-
-              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                {ws.domains.slice(0, 3).map((d) => (
-                  <Chip key={d} label={d} size="small" sx={{ height: 20 }} />
-                ))}
-                {ws.domains.length > 3 && (
-                  <Chip
-                    label={`+${ws.domains.length - 3}`}
-                    size="small"
-                    sx={{ height: 20 }}
-                    variant="outlined"
-                  />
-                )}
-              </Stack>
-
-              <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
-                <Tooltip title={t('workspaces.openHere')}>
-                  <Button
-                    size="small"
-                    variant="outlined"
-                    startIcon={<OpenInBrowserIcon />}
-                    onClick={() => restore(ws, 'currentWindow')}
-                  >
-                    {t('workspaces.here')}
-                  </Button>
-                </Tooltip>
-                <Tooltip title={t('workspaces.openInNewWindow')}>
-                  <Button
-                    size="small"
-                    variant="contained"
-                    startIcon={<OpenInNewIcon />}
-                    onClick={() => restore(ws, 'newWindow')}
-                  >
-                    {t('workspaces.newWindow')}
-                  </Button>
-                </Tooltip>
-              </Stack>
-            </Card>
-          ))}
-        </Box>
+    <Section
+      title={t('sections.workspaces')}
+      note={items.length || undefined}
+      action={
+        <Tooltip title={t('workspaces.saveCurrent')}>
+          <span>
+            <Button size="small" variant="text" onClick={() => setSaveOpen(true)} disabled={candidate.length === 0}>
+              {t('workspaces.saveShort')}
+            </Button>
+          </span>
+        </Tooltip>
+      }
+    >
+      {items.length === 0 && (
+        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{t('workspaces.empty')}</Typography>
       )}
+      {items.map((ws) => (
+        <Box key={ws.id} className="augur-row" sx={rowSx}>
+          <Box
+            component="button"
+            type="button"
+            title={`${t('workspaces.openInNewWindow')}\n${ws.domains.join(', ')}`}
+            onClick={() => void restore(ws, 'newWindow')}
+            sx={rowButtonSx}
+          >
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Typography component="span" sx={{ display: 'block', fontSize: 13.5, fontWeight: 600, lineHeight: 1.35, ...clipSx }}>
+                {ws.name}
+              </Typography>
+              <Typography component="span" sx={{ display: 'block', fontSize: 12, lineHeight: 1.35, color: 'text.secondary', ...clipSx }}>
+                {t('workspaces.tabCount', { count: ws.tabs.length })} · {relativeTime(ws.updatedAt, i18n.language)}
+              </Typography>
+            </Box>
+            <Stack direction="row" spacing={0.5} aria-hidden>
+              {ws.tabs
+                .filter((x, i, all) => all.findIndex((y) => extractDomain(y.url) === extractDomain(x.url)) === i)
+                .slice(0, 3)
+                .map((x) => (
+                  <SiteIcon key={x.url} src={faviconFor(x.url, x.favIconUrl)} />
+                ))}
+            </Stack>
+          </Box>
+          <RowAction label={t('workspaces.menu')} onClick={(e) => setMenuFor({ ws, anchor: e.currentTarget })}>
+            <MoreVertIcon />
+          </RowAction>
+        </Box>
+      ))}
 
       <Menu
         anchorEl={menuFor?.anchor ?? null}
         open={!!menuFor}
         onClose={() => setMenuFor(null)}
-        slotProps={{ paper: { sx: { borderRadius: 3 } } }}
       >
+        {(['newWindow', 'currentWindow'] as const).map((mode) => (
+          <MenuItem
+            key={mode}
+            onClick={() => {
+              if (menuFor) void restore(menuFor.ws, mode);
+              setMenuFor(null);
+            }}
+          >
+            {t(mode === 'newWindow' ? 'workspaces.openInNewWindow' : 'workspaces.openHere')}
+          </MenuItem>
+        ))}
         <MenuItem
           onClick={() => {
             if (menuFor) {
@@ -439,7 +335,7 @@ export function WorkspacesSection() {
         onClose={() => setRenameFor(null)}
         maxWidth="xs"
         fullWidth
-        slotProps={{ paper: { sx: { borderRadius: 4 } } }}
+       
       >
         <DialogTitle>{t('workspaces.renameTitle')}</DialogTitle>
         <DialogContent>
@@ -464,6 +360,6 @@ export function WorkspacesSection() {
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </Section>
   );
 }

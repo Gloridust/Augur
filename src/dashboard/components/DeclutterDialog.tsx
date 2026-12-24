@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Avatar,
   Box,
   Button,
   Checkbox,
-  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -30,19 +28,18 @@ import {
 import { isCleanupSuppressed, suppressCleanup } from '../cleanupSuppression';
 import { notifyStashChanged } from './StashSection';
 import { toast } from './Toaster';
+import { faviconFor, formatDuration, SiteIcon } from './ui';
 
-// Tier presentation, ordered most→least obviously a zombie. `defaultOn`
-// controls whether the tier's rows are pre-checked: the confident tiers
-// (never-opened / week / day) are checked so a single "Close" nukes the safe
-// bulk; the recent tiers (a few hours / model-only) start unchecked so the
-// user opts in. Colors stay in the amber family to match the cleanup accent.
+// Ordered most to least obviously abandoned. `defaultOn` tiers come ticked:
+// never viewed, or untouched for a week. A day's idleness isn't enough — in
+// the real log most sites suggested for cleanup were used again soon after.
 const TIER_META: Record<
   CleanupTier,
   { defaultOn: boolean; order: number }
 > = {
   never_opened: { defaultOn: true, order: 0 },
   stale_week: { defaultOn: true, order: 1 },
-  stale_day: { defaultOn: true, order: 2 },
+  stale_day: { defaultOn: false, order: 2 },
   stale: { defaultOn: false, order: 3 },
   model: { defaultOn: false, order: 4 },
 };
@@ -59,24 +56,6 @@ function tierLabel(tier: CleanupTier, t: (k: string, o?: Record<string, unknown>
   });
 }
 
-function favicon(tab: chrome.tabs.Tab): string | undefined {
-  if (tab.favIconUrl) return tab.favIconUrl;
-  try {
-    return tab.url
-      ? `https://www.google.com/s2/favicons?sz=64&domain=${new URL(tab.url).hostname}`
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function fmtAgo(ms: number, t: (k: string, o?: Record<string, unknown>) => string): string {
-  if (ms < 60_000) return t('duration.seconds', { count: Math.round(ms / 1000) });
-  if (ms < 60 * 60_000) return t('duration.minutes', { count: Math.round(ms / 60_000) });
-  if (ms < 24 * 60 * 60_000) return t('duration.hours', { count: Math.round(ms / 3_600_000) });
-  return t('duration.days', { count: Math.round(ms / 86_400_000) });
-}
-
 // Caption for a row: for never-viewed tabs, age-since-open is the meaningful
 // number; for everything else, time-since-last-focus.
 function rowCaption(
@@ -87,12 +66,12 @@ function rowCaption(
   if (c.tier === 'never_opened') {
     return `${domain} · ${t('declutter.openedAgo', {
       defaultValue: 'opened {{ago}} ago, never viewed',
-      ago: fmtAgo(c.features.tabAgeMs, t),
+      ago: formatDuration(c.features.tabAgeMs, t),
     })}`;
   }
   return `${domain} · ${t('declutter.idleFor', {
     defaultValue: 'idle {{ago}}',
-    ago: fmtAgo(c.features.timeSinceFocusMs, t),
+    ago: formatDuration(c.features.timeSinceFocusMs, t),
   })}`;
 }
 
@@ -250,7 +229,7 @@ export function DeclutterDialog({ open, onClose }: Props) {
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="sm" fullWidth>
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pb: 1 }}>
-        <CleaningServicesIcon sx={{ fontSize: 20, color: 'rgba(217, 119, 6, 0.9)' }} />
+        <CleaningServicesIcon sx={{ fontSize: 20, color: 'text.secondary' }} />
         <Box sx={{ flex: 1 }}>
           <Typography sx={{ fontSize: 16, fontWeight: 600, lineHeight: 1.2 }}>
             {t('declutter.title', { defaultValue: 'Declutter tabs' })}
@@ -323,7 +302,7 @@ export function DeclutterDialog({ open, onClose }: Props) {
                       gap: 1,
                       px: 2,
                       py: 0.75,
-                      backgroundColor: 'rgba(217, 119, 6, 0.04)',
+                      backgroundColor: 'action.hover',
                     }}
                   >
                     <Checkbox
@@ -336,16 +315,9 @@ export function DeclutterDialog({ open, onClose }: Props) {
                     <Typography sx={{ fontSize: 12, fontWeight: 600 }}>
                       {tierLabel(tier, t)}
                     </Typography>
-                    <Chip
-                      size="small"
-                      label={rows.length}
-                      sx={{
-                        height: 17,
-                        fontSize: 10,
-                        backgroundColor: 'rgba(217, 119, 6, 0.12)',
-                        color: 'rgba(180, 83, 9, 1)',
-                      }}
-                    />
+                    <Typography className="augur-num" sx={{ fontSize: 12.5, color: 'text.secondary' }}>
+                      {rows.length}
+                    </Typography>
                   </Box>
                   {rows.map((c) => (
                     <Box
@@ -365,11 +337,7 @@ export function DeclutterDialog({ open, onClose }: Props) {
                         onChange={() => c.tab.id !== undefined && toggle(c.tab.id)}
                         sx={{ p: 0.25 }}
                       />
-                      <Avatar
-                        src={favicon(c.tab)}
-                        variant="rounded"
-                        sx={{ width: 16, height: 16, bgcolor: 'transparent', flexShrink: 0 }}
-                      />
+                      <SiteIcon src={faviconFor(c.tab.url, c.tab.favIconUrl)} />
                       <Box sx={{ flex: 1, minWidth: 0 }}>
                         <Typography
                           sx={{
@@ -385,7 +353,7 @@ export function DeclutterDialog({ open, onClose }: Props) {
                         </Typography>
                         <Typography
                           sx={{
-                            fontSize: 10.5,
+                            fontSize: 12,
                             color: 'text.secondary',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -400,7 +368,7 @@ export function DeclutterDialog({ open, onClose }: Props) {
                         size="small"
                         variant="text"
                         onClick={() => keep(c)}
-                        sx={{ fontSize: 11, py: 0.1, minWidth: 0, color: 'text.secondary' }}
+                        sx={{ fontSize: 12.5, py: 0.1, minWidth: 0, color: 'text.secondary' }}
                       >
                         {t('declutter.keep', { defaultValue: 'Keep' })}
                       </Button>
@@ -421,7 +389,7 @@ export function DeclutterDialog({ open, onClose }: Props) {
           onClick={() => void commit(true)}
           disabled={busy || selected.size === 0}
           variant="outlined"
-          color="warning"
+         
           startIcon={<InventoryIcon sx={{ fontSize: 16 }} />}
         >
           {t('declutter.stashN', { defaultValue: 'Stash {{n}}', n: selected.size })}
@@ -430,7 +398,7 @@ export function DeclutterDialog({ open, onClose }: Props) {
           onClick={() => void commit(false)}
           disabled={busy || selected.size === 0}
           variant="contained"
-          color="warning"
+         
           startIcon={<CloseIcon sx={{ fontSize: 16 }} />}
         >
           {t('declutter.closeN', { defaultValue: 'Close {{n}}', n: selected.size })}

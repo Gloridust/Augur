@@ -46,34 +46,31 @@
     "closeAllInDomain": "Close all",
     "stashAllInDomain": "Stash all",
     "closeOne": "Close tab",
-    "dismissFromAiBatch": "Keep — remove from AI cleanup suggestion",
     "empty": "No open tabs",
-    "keyboardHint": "Tip: focus the grid, then ↑↓ to move · Space to select · Enter to switch · Delete to close · ⌘A to select all"
+    "keyboardHint": "Tip: focus the grid, then ↑↓ to move · Space to select · Enter to switch · Delete to close · ⌘A to select all",
+    "singles": "Sites with one tab",
+    "pickSuggested_one": "Select {{count}} suggested for cleanup",
+    "pickSuggested_other": "Select {{count}} suggested for cleanup",
+    "suggestedMark": "Probably done with"
   },
   "suggestions": {
     "readyEmpty": "Nothing meets the bar right now — keep browsing and the model will surface things again.",
     "warmup": "Still learning your patterns. Suggestions show up after the model has seen enough of your activity."
   },
   "cleanup": {
-    "empty": "Nothing to clean up. Inbox-zero for tabs.",
-    "warmup": "Still learning when you abandon tabs. Once the model has seen enough closes, it will start flagging stale ones.",
     "close": "Close",
     "dismiss": "Keep",
-    "snooze": "Ask later",
     "stash": "Stash for later",
-    "acceptAll": "Close all suggested",
-    "idleFor": "idle {{duration}}",
-    "smartButton": "Smart cleanup",
-    "smartTooltip": "Auto-select tabs the model thinks you won't need soon. Uncheck any false positives — the model learns from your corrections.",
-    "smartFound_one": "Selected {{count}} tab the model wants to close — uncheck any you want to keep.",
-    "smartFound_other": "Selected {{count}} tabs the model wants to close — uncheck any you want to keep.",
-    "smartNoMatches": "Model isn't confident about closing any of your open tabs right now."
+    "acceptAll": "Close all suggested"
   },
   "stash": {
     "open": "Open and remove from stash",
     "delete": "Forget",
     "openAll": "Open all",
-    "fromCleanup": "from cleanup"
+    "fromCleanup": "from cleanup",
+    "showAll_one": "Show all {{count}}",
+    "showAll_other": "Show all {{count}}",
+    "showLess": "Show fewer"
   },
   "workspaces": {
     "saveCurrent": "Save current as workspace",
@@ -95,7 +92,8 @@
     "renameTitle": "Rename workspace",
     "updateFromCurrent": "Update from current tabs",
     "delete": "Delete",
-    "menu": "Workspace actions"
+    "menu": "Workspace actions",
+    "saveShort": "Save open tabs"
   },
   "today": {
     "tabsOpened": "tabs opened",

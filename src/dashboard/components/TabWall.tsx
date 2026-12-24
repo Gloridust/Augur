@@ -1,12 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Avatar,
   Box,
   Button,
-  Card,
   Checkbox,
-  Chip,
   IconButton,
   InputBase,
   Stack,
@@ -16,15 +13,11 @@ import {
   Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import PushPinIcon from '@mui/icons-material/PushPin';
 import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
-import InventoryIcon from '@mui/icons-material/Inventory2';
-import LayersIcon from '@mui/icons-material/Layers';
-import LanguageIcon from '@mui/icons-material/Language';
-import WindowIcon from '@mui/icons-material/Window';
+import InventoryIcon from '@mui/icons-material/Inventory2Outlined';
 import SearchIcon from '@mui/icons-material/Search';
-import CleaningServicesIcon from '@mui/icons-material/CleaningServices';
+import CleaningServicesIcon from '@mui/icons-material/CleaningServicesOutlined';
 import { activateTab, closeTabs, useTabs } from '../hooks/useTabs';
 import { DeclutterDialog } from './DeclutterDialog';
 import {
@@ -38,93 +31,34 @@ import type { CleanupCandidate } from '../../shared/types';
 import { usePins } from '../hooks/usePins';
 import { notifyStashChanged } from './StashSection';
 import { isCleanupSuppressed, onCleanupSuppressed } from '../cleanupSuppression';
-import { InlineCleanupCard } from './InlineCleanupCard';
 import { toast } from './Toaster';
+import { clipSx, formatDuration, RowAction, SiteIcon } from './ui';
 
 type GroupMode = 'domain' | 'window';
 
-interface CardGroup {
+interface TabGroup {
   key: string;
   label: string;
   subLabel?: string;
   tabs: chrome.tabs.Tab[];
-  accentHue?: number;
-  showFavicon?: boolean;
+  // The site's icon in the heading; without it each row shows its own.
+  icon?: string;
+  // Sites with one tab each, listed together. No "close all" here: the
+  // group is a layout convenience, not something the user thinks of as one.
+  mixed?: boolean;
 }
 
-function faviconUrl(tab: chrome.tabs.Tab): string | undefined {
-  if (tab.favIconUrl) return tab.favIconUrl;
-  if (!tab.url) return undefined;
-  try {
-    const u = new URL(tab.url);
-    return `https://www.google.com/s2/favicons?sz=64&domain=${u.hostname}`;
-  } catch {
-    return undefined;
-  }
-}
+const DAY_MS = 86_400_000;
+const HEADING_ID = 'augur-open-tabs';
 
-// Deterministic accent hue per windowId — gives each window its own color stripe.
-function hueForWindow(windowId: number, indexOffset: number): number {
-  const seed = (windowId * 2654435761) >>> 0;
-  return (seed % 360 + indexOffset * 60) % 360;
-}
-
-// Density tokens — single source of truth for the row/header sizing knobs.
-// Module-level so the objects are referentially stable for memoized rows.
-const DENSE_SIZES = {
-  cardPadding: 1.25,
-  headerFavicon: 22,
-  rowFavicon: 14,
-  rowPaddingY: 0.4,
-  rowPaddingX: 0.75,
-  rowGap: 0.85,
-  headerGap: 1,
-  // 1 col on lg laptops (the right pane is narrow there), 2 cols once
-  // we have headroom — packs domain cards more efficiently on 1440+.
-  innerGridCols: { xs: '1fr', xl: 'repeat(2, 1fr)' },
-  cardSpacing: 1.5,
-  rowFontSize: 13,
-  domainFontSize: 13,
-  captionFontSize: 11,
-};
-
-const ROOMY_SIZES = {
-  cardPadding: 2,
-  headerFavicon: 32,
-  rowFavicon: 16,
-  rowPaddingY: 0.75,
-  rowPaddingX: 1,
-  rowGap: 1,
-  headerGap: 1.5,
-  innerGridCols: {
-    xs: '1fr',
-    sm: 'repeat(2, 1fr)',
-    md: 'repeat(3, 1fr)',
-    lg: 'repeat(4, 1fr)',
-    xl: 'repeat(5, 1fr)',
-  },
-  cardSpacing: 2,
-  rowFontSize: 14,
-  domainFontSize: 14,
-  captionFontSize: 12,
-};
-
-type Sizes = typeof DENSE_SIZES;
-
-interface Props {
-  filter?: string;
-  dense?: boolean;
-}
-
-export function TabWall({ filter: externalFilter, dense = false }: Props) {
+export function TabWall() {
   const { t } = useTranslation();
   const { groups, windowGroups, tabs } = useTabs();
   const { isPinned, add: pinAdd, remove: pinRemove } = usePins();
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  // Tabs the cleanup model recommended in the current "smart cleanup" batch.
-  // Persists independently of `selected` so the coral glow stays visible
-  // even after the user unchecks a row — the unchecked-but-glowing state is
-  // exactly the signal we need to harvest as a correction.
+  // Tabs the cleanup model thinks are done with. Marked, never ticked: in the
+  // real log 260 pre-ticked batches led to one commit, and 105 of 173
+  // suggested sites were used again within a day.
   const [aiSelected, setAiSelected] = useState<Map<number, CleanupCandidate>>(new Map());
   const [smartLoading, setSmartLoading] = useState(false);
   // Cooldown after the user explicitly clears the AI batch — prevents the
@@ -134,8 +68,7 @@ export function TabWall({ filter: externalFilter, dense = false }: Props) {
   // Track whether we've done the on-mount auto-run yet so it fires exactly
   // once after `tabs` first populates (not on every re-render).
   const hasAutoRunRef = useRef(false);
-  const [internalFilter, setInternalFilter] = useState('');
-  const filter = externalFilter ?? internalFilter;
+  const [filter, setFilter] = useState('');
   const [mode, setMode] = useState<GroupMode>(() => {
     const saved = (typeof localStorage !== 'undefined'
       ? (localStorage.getItem('augur:tabWallMode') as GroupMode | null)
@@ -144,7 +77,6 @@ export function TabWall({ filter: externalFilter, dense = false }: Props) {
   });
   const [focusedTabId, setFocusedTabId] = useState<number | null>(null);
   const [declutterOpen, setDeclutterOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     try {
@@ -154,7 +86,7 @@ export function TabWall({ filter: externalFilter, dense = false }: Props) {
     }
   }, [mode]);
 
-  const cardGroups: CardGroup[] = useMemo(() => {
+  const tabGroups: TabGroup[] = useMemo(() => {
     const q = filter.trim().toLowerCase();
     const matchTab = (tab: chrome.tabs.Tab, extra?: string): boolean => {
       if (!q) return true;
@@ -166,22 +98,30 @@ export function TabWall({ filter: externalFilter, dense = false }: Props) {
     };
 
     if (mode === 'domain') {
-      return groups
-        .map((g): CardGroup => ({
-          key: `domain:${g.domain}`,
-          label: g.domain,
-          tabs: g.tabs.filter((tb) => matchTab(tb, g.domain)),
-          showFavicon: true,
-        }))
+      const sites = groups
+        .map((g) => ({ ...g, tabs: g.tabs.filter((tb) => matchTab(tb, g.domain)) }))
         .filter((g) => g.tabs.length > 0);
+      const singles = sites.filter((g) => g.tabs.length === 1);
+      const merged = singles.length > 1 ? new Set(singles.map((g) => g.domain)) : new Set<string>();
+      const out: TabGroup[] = sites
+        .filter((g) => !merged.has(g.domain))
+        .map((g) => ({ key: `domain:${g.domain}`, label: g.domain, tabs: g.tabs, icon: g.tabs[0].favIconUrl ?? '' }));
+      if (merged.size > 0) {
+        out.push({
+          key: 'singles',
+          label: t('tabs.singles'),
+          tabs: singles.flatMap((g) => g.tabs),
+          mixed: true,
+        });
+      }
+      return out;
     }
     return windowGroups
-      .map((wg): CardGroup => ({
+      .map((wg): TabGroup => ({
         key: `window:${wg.windowId}`,
         label: t('tabs.windowLabel', { index: wg.windowIndex + 1 }),
         subLabel: wg.activeTabTitle,
         tabs: wg.tabs.filter((tb) => matchTab(tb)),
-        accentHue: hueForWindow(wg.windowId, wg.windowIndex),
       }))
       .filter((g) => g.tabs.length > 0);
   }, [groups, windowGroups, filter, mode, t]);
@@ -189,13 +129,13 @@ export function TabWall({ filter: externalFilter, dense = false }: Props) {
   // Flat ordered list of tabIds for keyboard navigation across cards.
   const flatTabIds = useMemo(() => {
     const ids: number[] = [];
-    for (const g of cardGroups) {
+    for (const g of tabGroups) {
       for (const tb of g.tabs) {
         if (tb.id !== undefined) ids.push(tb.id);
       }
     }
     return ids;
-  }, [cardGroups]);
+  }, [tabGroups]);
 
   useEffect(() => {
     if (focusedTabId === null) return;
@@ -232,25 +172,20 @@ export function TabWall({ filter: externalFilter, dense = false }: Props) {
     });
   };
 
-  // For every tab the model suggested in the current smart-cleanup batch,
-  // emit a feedback row:
-  //   - still selected → 'accepted' (user agreed with the model)
-  //   - unchecked     → 'dismissed-after-suggestion' (high-value
-  //     correction; trained at 2x weight in trainCleanupFeedback because
-  //     it directly contradicts a confident model prediction)
+  // Suggested tabs the user ticked and closed are agreement. An unticked one
+  // says nothing — they start unticked — so it isn't logged as a rejection
+  // ("Keep" in the cleanup card is that signal).
   const flushSmartCleanupFeedback = async (
     finalSelected: Set<number>,
   ): Promise<void> => {
     if (aiSelected.size === 0) return;
     const tasks: Promise<void>[] = [];
     for (const [tabId, candidate] of aiSelected) {
-      const action = finalSelected.has(tabId)
-        ? 'accepted'
-        : 'dismissed-after-suggestion';
+      if (!finalSelected.has(tabId)) continue;
       const domain = extractDomain(candidate.tab.url);
       if (!domain) continue;
       tasks.push(
-        reportCleanupFeedback(domain, candidate.reason, candidate.features, action).catch(
+        reportCleanupFeedback(domain, candidate.reason, candidate.features, 'accepted').catch(
           () => undefined,
         ),
       );
@@ -285,24 +220,17 @@ export function TabWall({ filter: externalFilter, dense = false }: Props) {
     }
   };
 
-  // Manual "Clear" button: if the user dismisses an AI batch entirely
-  // without closing anything, treat every AI-selected tab as 'dismissed' —
-  // they explicitly walked away from the model's suggestion. Also stamps a
-  // cooldown so the next visibility-change tick doesn't immediately
-  // re-select the same tabs.
+  // Clearing the selection drops the marks too, and the cooldown keeps the
+  // next visibility change from bringing them straight back.
   const clearSelection = () => {
-    void flushSmartCleanupFeedback(new Set());
     setSelected(new Set());
     setAiSelected(new Map());
     lastDismissTsRef.current = Date.now();
   };
 
-  // `announce` controls whether we surface toasts. The button click sets it
-  // true (user expects feedback); on-mount + visibility-change auto-runs
-  // pass false so we don't spam notifications every time the dashboard
-  // becomes visible.
+  // Runs quietly, on mount and whenever the page is looked at again.
   const runSmartCleanup = useCallback(
-    async (announce: boolean = true) => {
+    async () => {
       if (smartLoading) return;
       setSmartLoading(true);
       try {
@@ -318,20 +246,15 @@ export function TabWall({ filter: externalFilter, dense = false }: Props) {
         // positive is higher (user might miss-close an important tab).
         const AUTO_SELECT_THRESHOLD = 0.6;
         const map = new Map<number, CleanupCandidate>();
-        const candidateIds = new Set<number>();
         for (const c of candidates) {
           if (c.score < AUTO_SELECT_THRESHOLD) continue;
           // Never auto-select a tab the user explicitly kept this session.
           if (isCleanupSuppressed(c.tab.id, c.tab.url)) continue;
           if (c.tab.id !== undefined && openIds.has(c.tab.id)) {
             map.set(c.tab.id, c);
-            candidateIds.add(c.tab.id);
           }
         }
         if (map.size === 0) {
-          if (announce) {
-            toast({ message: t('cleanup.smartNoMatches'), severity: 'info' });
-          }
           return;
         }
         logUiEvent({
@@ -341,24 +264,12 @@ export function TabWall({ filter: externalFilter, dense = false }: Props) {
             extractDomain(c.tab.url),
           ).filter(Boolean),
           meta: {
-            announce,
+            preselected: false,
+            announce: false,
             scores: Array.from(map.values()).map((c) => c.score),
           },
         });
         setAiSelected(map);
-        // Functional update so this works regardless of stale `selected`
-        // captures (important for the auto-run path).
-        setSelected((prev) => {
-          const next = new Set(prev);
-          for (const id of candidateIds) next.add(id);
-          return next;
-        });
-        if (announce) {
-          toast({
-            message: t('cleanup.smartFound', { count: map.size }),
-            severity: 'success',
-          });
-        }
       } finally {
         setSmartLoading(false);
       }
@@ -375,7 +286,7 @@ export function TabWall({ filter: externalFilter, dense = false }: Props) {
     // Preloaded in a background tab: the visibility handler below runs it
     // when the user actually arrives.
     if (document.visibilityState !== 'visible') return;
-    void runSmartCleanup(false);
+    void runSmartCleanup();
   }, [tabs.length, runSmartCleanup]);
 
   // Ghost-tab purge: when a tab disappears from `tabs` (closed via Cmd+W,
@@ -446,7 +357,7 @@ export function TabWall({ filter: externalFilter, dense = false }: Props) {
       if (document.visibilityState !== 'visible') return;
       if (selected.size > 0 || aiSelected.size > 0) return;
       if (Date.now() - lastDismissTsRef.current < COOLDOWN_MS) return;
-      void runSmartCleanup(false);
+      void runSmartCleanup();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
@@ -500,6 +411,9 @@ export function TabWall({ filter: externalFilter, dense = false }: Props) {
   };
 
   const onListKeyDown = (e: React.KeyboardEvent) => {
+    // On a row's own button or checkbox, Space and Enter press that.
+    const onControl = e.target !== e.currentTarget && (e.target as HTMLElement).closest('button, input');
+    if (onControl && (e.key === ' ' || e.key === 'Enter')) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
       e.preventDefault();
       moveFocus(1);
@@ -526,350 +440,223 @@ export function TabWall({ filter: externalFilter, dense = false }: Props) {
     }
   };
 
-  const sizes = dense ? DENSE_SIZES : ROOMY_SIZES;
+  const suggested = [...aiSelected.keys()].filter((id) => !selected.has(id));
 
   return (
-    <Box>
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          mb: 1.5,
-          gap: 1,
-          flexWrap: 'wrap',
-        }}
-      >
-        <Typography variant="h6" sx={{ fontWeight: 500 }}>
+    <Box component="section" aria-labelledby={HEADING_ID} sx={{ minWidth: 0 }}>
+      <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap sx={{ columnGap: 1.25, rowGap: 1, mb: 1.5 }}>
+        <Typography id={HEADING_ID} variant="h3" component="h2">
           {t('sections.openTabs')}
         </Typography>
-        <Typography variant="caption" color="text.secondary">
+        <Typography className="augur-num" sx={{ fontSize: 13, color: 'text.secondary' }}>
           {t('tabs.count', { count: tabs.length })} ·{' '}
           {mode === 'domain'
             ? t('tabs.domainCount', { count: groups.length })
             : t('tabs.windowCount', { count: windowGroups.length })}
         </Typography>
         <Box sx={{ flex: 1 }} />
-        <Tooltip title={t('declutter.tooltip', { defaultValue: 'Review every stale tab and sweep them in one pass' })}>
-          <span>
-            <Button
-              size="small"
-              variant="outlined"
-              color="warning"
-              onClick={() => setDeclutterOpen(true)}
-              disabled={tabs.length === 0}
-              startIcon={<CleaningServicesIcon sx={{ fontSize: 16 }} />}
-              sx={{
-                textTransform: 'none',
-                borderRadius: 999,
-                fontSize: 12,
-                py: 0.25,
-                px: 1.25,
-              }}
-            >
-              {t('declutter.button', { defaultValue: 'Declutter' })}
-            </Button>
-          </span>
-        </Tooltip>
-        <ToggleButtonGroup
-          size="small"
-          exclusive
-          value={mode}
-          onChange={(_, v) => {
-            if (v) setMode(v as GroupMode);
-          }}
-          sx={{
-            '& .MuiToggleButton-root': {
-              textTransform: 'none',
-              borderRadius: '999px !important',
-              px: 1.25,
-              py: 0.25,
-              gap: 0.5,
-              fontSize: 12,
-            },
-          }}
-        >
-          <ToggleButton value="domain" aria-label={t('tabs.byDomain')}>
-            <LanguageIcon sx={{ fontSize: 16 }} />
-            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-              {t('tabs.byDomain')}
-            </Box>
-          </ToggleButton>
-          <ToggleButton value="window" aria-label={t('tabs.byWindow')}>
-            <WindowIcon sx={{ fontSize: 16 }} />
-            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
-              {t('tabs.byWindow')}
-            </Box>
-          </ToggleButton>
-        </ToggleButtonGroup>
-      </Box>
-
-      {/* Inline filter — dashboard search lives in the navbar (⌘K), but a
-          local filter for "just my open tabs" stays handy here. */}
-      {externalFilter === undefined && (
         <Box
           sx={{
             display: 'flex',
             alignItems: 'center',
-            gap: 1,
-            px: 1.5,
-            py: 0.75,
-            mb: 1.5,
+            gap: 0.75,
+            width: { xs: '100%', sm: 200 },
+            order: { xs: 1, sm: 0 },
+            height: 32,
+            px: 1.25,
             borderRadius: 999,
-            backgroundColor: 'var(--mui-palette-action-hover)',
-            border: '1px solid var(--mui-palette-divider)',
-            transition: 'background-color 200ms cubic-bezier(0.2, 0, 0, 1)',
+            backgroundColor: 'action.hover',
+            transition: 'background-color 150ms ease, box-shadow 150ms ease',
             '&:focus-within': {
-              backgroundColor: 'var(--mui-palette-background-paper)',
-              borderColor: 'var(--mui-palette-primary-main)',
+              backgroundColor: 'background.paper',
+              boxShadow: '0 0 0 2px var(--mui-palette-primary-main)',
             },
           }}
         >
-          <SearchIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+          <SearchIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
           <InputBase
             fullWidth
-            value={internalFilter}
+            value={filter}
             placeholder={t('search.placeholder')}
-            onChange={(e) => setInternalFilter(e.target.value)}
+            onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setFilter('');
+            }}
+            inputProps={{ 'aria-label': t('search.placeholder') }}
             sx={{ fontSize: 13 }}
           />
-          {internalFilter && (
-            <IconButton size="small" onClick={() => setInternalFilter('')} sx={{ p: 0.25 }}>
-              <CloseIcon sx={{ fontSize: 16 }} />
+          {filter && (
+            <IconButton size="small" aria-label={t('launcher.clear')} onClick={() => setFilter('')} sx={{ p: 0.25 }}>
+              <CloseIcon sx={{ fontSize: 15 }} />
             </IconButton>
           )}
         </Box>
-      )}
+        <ToggleButtonGroup size="small" exclusive value={mode} onChange={(_, v) => v && setMode(v as GroupMode)}>
+          <ToggleButton value="domain">{t('tabs.byDomain')}</ToggleButton>
+          <ToggleButton value="window">{t('tabs.byWindow')}</ToggleButton>
+        </ToggleButtonGroup>
+        <Tooltip title={t('declutter.tooltip')}>
+          <span>
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={() => setDeclutterOpen(true)}
+              disabled={tabs.length === 0}
+              startIcon={<CleaningServicesIcon sx={{ fontSize: 16 }} />}
+            >
+              {t('declutter.button')}
+            </Button>
+          </span>
+        </Tooltip>
+      </Stack>
 
+      {/* Follows the scroll: with 50 tabs the last tick is far from the top. */}
       {selected.size > 0 && (
         <Stack
           direction="row"
-          spacing={1}
           alignItems="center"
-          flexWrap="wrap"
-          useFlexGap
-          sx={{ mb: 1.5 }}
+          spacing={1}
+          sx={{
+            position: 'sticky',
+            top: { xs: 68, md: 76 },
+            zIndex: 2,
+            mb: 1.5,
+            pl: 2,
+            pr: 0.75,
+            py: 0.75,
+            borderRadius: 999,
+            backgroundColor: 'background.paper',
+            border: '1px solid',
+            borderColor: 'divider',
+            boxShadow: '0 6px 18px -10px rgba(16, 24, 34, 0.45)',
+          }}
         >
-          <Chip
-            size="small"
-            label={t('tabs.selected', { count: selected.size })}
-            color="primary"
-          />
-          <Button size="small" onClick={clearSelection} variant="text">
+          <Typography className="augur-num" noWrap sx={{ fontSize: 13.5, fontWeight: 600 }}>
+            {t('tabs.selected', { count: selected.size })}
+          </Typography>
+          <Button size="small" variant="text" onClick={clearSelection}>
             {t('tabs.clearSelection')}
           </Button>
-          <Button
-            size="small"
-            onClick={stashSelected}
-            variant="outlined"
-            startIcon={<InventoryIcon sx={{ fontSize: 16 }} />}
-          >
+          <Box sx={{ flex: 1 }} />
+          <Button size="small" variant="outlined" onClick={stashSelected}>
             {t('tabs.stashSelected')}
           </Button>
-          <Button
-            size="small"
-            onClick={closeSelected}
-            variant="contained"
-            color="primary"
-            startIcon={<CloseIcon sx={{ fontSize: 16 }} />}
-          >
+          <Button size="small" variant="contained" onClick={closeSelected}>
             {t('tabs.closeSelected')}
           </Button>
         </Stack>
       )}
 
-      {/* Cleanup suggestions live at the top of the tab list — this is a
-          high-frequency action, so it gets folded in here rather than
-          banished to a separate section below. */}
-      <InlineCleanupCard />
-
-      {cardGroups.length === 0 ? (
-        <Card sx={{ p: 4, textAlign: 'center' }}>
-          <Typography color="text.secondary" variant="body2">
-            {t('tabs.empty')}
-          </Typography>
-        </Card>
+      {tabGroups.length === 0 ? (
+        <Typography color="text.secondary" variant="body2" sx={{ py: 4 }}>
+          {filter ? t('search.noResults') : t('tabs.empty')}
+        </Typography>
       ) : (
         <Box
-          ref={containerRef}
+          className="augur-tabs"
+          data-selecting={selected.size > 0 || undefined}
           onKeyDown={onListKeyDown}
           tabIndex={0}
           role="listbox"
+          aria-multiselectable
           aria-label={t('sections.openTabs')}
-          sx={{
-            display: 'grid',
-            gap: sizes.cardSpacing,
-            gridTemplateColumns: sizes.innerGridCols,
-            outline: 'none',
-            '&:focus-visible': {
-              boxShadow: '0 0 0 2px var(--mui-palette-primary-main)',
-              borderRadius: 4,
-            },
-          }}
+          sx={{ columnWidth: 320, columnGap: 4, outline: 'none' }}
         >
-          {cardGroups.map((group) => {
-            const accent =
-              group.accentHue !== undefined
-                ? `hsl(${group.accentHue}, 70%, 55%)`
-                : undefined;
+          {tabGroups.map((group) => {
+            const ids = group.tabs.map((tb) => tb.id).filter((x): x is number => x !== undefined);
+            const picked = ids.filter((id) => selected.has(id)).length;
             return (
-              <Card
+              <Box
                 key={group.key}
-                sx={{
-                  p: sizes.cardPadding,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  position: 'relative',
-                  overflow: 'hidden',
-                }}
+                role="group"
+                aria-label={group.label}
+                sx={{ mb: 2.5, breakInside: group.tabs.length > 6 ? 'auto' : 'avoid' }}
               >
-                {accent && (
-                  <Box
-                    aria-hidden
-                    sx={{
-                      position: 'absolute',
-                      left: 0,
-                      top: 0,
-                      bottom: 0,
-                      width: 3,
-                      backgroundColor: accent,
-                    }}
-                  />
-                )}
                 <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: sizes.headerGap,
-                    mb: 1,
-                    pl: accent ? 0.5 : 0,
-                  }}
+                  className="augur-row"
+                  sx={{ display: 'flex', alignItems: 'center', gap: 1, height: 32, pl: 1, breakAfter: 'avoid' }}
                 >
-                  {group.showFavicon ? (
-                    <Avatar
-                      src={faviconUrl(group.tabs[0])}
-                      variant="rounded"
-                      sx={{
-                        width: sizes.headerFavicon,
-                        height: sizes.headerFavicon,
-                        bgcolor: 'transparent',
-                      }}
-                    />
-                  ) : (
-                    <Avatar
-                      variant="rounded"
-                      sx={{
-                        width: sizes.headerFavicon,
-                        height: sizes.headerFavicon,
-                        bgcolor: accent
-                          ? `hsla(${group.accentHue}, 70%, 55%, 0.15)`
-                          : 'var(--mui-palette-action-hover)',
-                        color: accent,
-                      }}
-                    >
-                      <LayersIcon sx={{ fontSize: dense ? 14 : 18 }} />
-                    </Avatar>
+                  <Lead icon={group.icon === undefined ? undefined : <SiteIcon src={group.icon} />}>
+                    <Tooltip title={t('tabs.selectAll')}>
+                      <Checkbox
+                        size="small"
+                        sx={{ p: 0 }}
+                        checked={picked === ids.length}
+                        indeterminate={picked > 0 && picked < ids.length}
+                        onChange={() => selectGroup(group.tabs)}
+                        inputProps={{ 'aria-label': `${t('tabs.selectAll')} · ${group.label}` }}
+                      />
+                    </Tooltip>
+                  </Lead>
+                  <Typography component="h3" sx={{ fontSize: 13.5, fontWeight: 650, ...clipSx }}>
+                    {group.label}
+                  </Typography>
+                  <Typography className="augur-num" sx={{ fontSize: 12.5, color: 'text.secondary', flexShrink: 0 }}>
+                    {group.tabs.length}
+                  </Typography>
+                  <Typography sx={{ flex: 1, minWidth: 0, fontSize: 12.5, color: 'text.secondary', ...clipSx }}>
+                    {group.subLabel}
+                  </Typography>
+                  {!group.mixed && (
+                    <Box className="augur-actions" sx={{ display: 'flex', flexShrink: 0 }}>
+                      <RowAction label={t('tabs.stashAllInDomain')} onClick={() => stashGroup(group.tabs)}>
+                        <InventoryIcon />
+                      </RowAction>
+                      <RowAction label={t('tabs.closeAllInDomain')} onClick={() => closeGroup(group.tabs)}>
+                        <CloseIcon />
+                      </RowAction>
+                    </Box>
                   )}
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography
-                      sx={{
-                        fontSize: sizes.domainFontSize,
-                        fontWeight: 500,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        lineHeight: 1.2,
-                      }}
-                    >
-                      {group.label}
-                    </Typography>
-                    <Typography
-                      sx={{
-                        fontSize: sizes.captionFontSize,
-                        color: 'text.secondary',
-                        display: 'block',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        lineHeight: 1.2,
-                      }}
-                      title={group.subLabel}
-                    >
-                      {mode === 'window' && group.subLabel
-                        ? group.subLabel
-                        : t('tabs.count', { count: group.tabs.length })}
-                    </Typography>
-                  </Box>
-                  <Tooltip title={t('tabs.selectAll')}>
-                    <Checkbox
-                      size="small"
-                      sx={{ p: 0.25 }}
-                      checked={group.tabs.every(
-                        (tb) => tb.id !== undefined && selected.has(tb.id),
-                      )}
-                      indeterminate={
-                        group.tabs.some(
-                          (tb) => tb.id !== undefined && selected.has(tb.id),
-                        ) &&
-                        !group.tabs.every(
-                          (tb) => tb.id !== undefined && selected.has(tb.id),
-                        )
-                      }
-                      onChange={() => selectGroup(group.tabs)}
-                    />
-                  </Tooltip>
-                  <Tooltip title={t('tabs.stashAllInDomain')}>
-                    <IconButton
-                      size="small"
-                      onClick={() => stashGroup(group.tabs)}
-                      sx={{ p: 0.5 }}
-                    >
-                      <InventoryIcon sx={{ fontSize: 16 }} />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip title={t('tabs.closeAllInDomain')}>
-                    <IconButton
-                      size="small"
-                      onClick={() => closeGroup(group.tabs)}
-                      sx={{ p: 0.5 }}
-                    >
-                      <CloseIcon sx={{ fontSize: 16 }} />
-                    </IconButton>
-                  </Tooltip>
                 </Box>
-                <Stack spacing={0} sx={{ flex: 1 }}>
-                  {group.tabs.map((tab) => (
-                    <TabRow
-                      key={tab.id}
-                      tab={tab}
-                      focused={focusedTabId === tab.id}
-                      checked={tab.id !== undefined && selected.has(tab.id)}
-                      aiSuggested={tab.id !== undefined && aiSelected.has(tab.id)}
-                      pinned={!!tab.url && isPinned(tab.url)}
-                      showFavicon={mode === 'window' || dense}
-                      sizes={sizes}
-                      onHover={setFocusedTabId}
-                      onToggle={toggle}
-                      onTogglePin={togglePin}
-                    />
-                  ))}
-                </Stack>
-              </Card>
+                {group.tabs.map((tab) => (
+                  <TabRow
+                    key={tab.id}
+                    tab={tab}
+                    focused={focusedTabId === tab.id}
+                    checked={tab.id !== undefined && selected.has(tab.id)}
+                    aiSuggested={tab.id !== undefined && aiSelected.has(tab.id)}
+                    pinned={!!tab.url && isPinned(tab.url)}
+                    showFavicon={group.icon === undefined}
+                    onHover={setFocusedTabId}
+                    onToggle={toggle}
+                    onTogglePin={togglePin}
+                  />
+                ))}
+              </Box>
             );
           })}
         </Box>
       )}
 
-      {!dense && (
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ mt: 2, display: 'block' }}
-        >
-          {t('tabs.keyboardHint')}
-        </Typography>
-      )}
+      <Stack direction="row" alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1, columnGap: 1, color: 'text.secondary' }}>
+        {suggested.length > 0 && (
+          <Button
+            size="small"
+            variant="text"
+            startIcon={<CleaningServicesIcon sx={{ fontSize: 16 }} />}
+            onClick={() => setSelected((prev) => new Set([...prev, ...suggested]))}
+            sx={{ ml: -1 }}
+          >
+            {t('tabs.pickSuggested', { count: suggested.length })}
+          </Button>
+        )}
+        <Typography variant="caption">{t('tabs.keyboardHint')}</Typography>
+      </Stack>
 
       <DeclutterDialog open={declutterOpen} onClose={() => setDeclutterOpen(false)} />
+    </Box>
+  );
+}
+
+// The 16px slot at the start of a row: the icon, or the checkbox once the
+// row is hovered or anything is selected.
+function Lead({ icon, children }: { icon?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Box className="augur-lead" sx={{ position: 'relative', width: 18, height: 18, flexShrink: 0, display: 'grid', placeItems: 'center' }}>
+      {icon && <Box className="augur-lead-icon">{icon}</Box>}
+      <Box className="augur-check" sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>
+        {children}
+      </Box>
     </Box>
   );
 }
@@ -881,15 +668,13 @@ interface TabRowProps {
   aiSuggested: boolean;
   pinned: boolean;
   showFavicon: boolean;
-  sizes: Sizes;
   onHover: (id: number) => void;
   onToggle: (id: number) => void;
   onTogglePin: (tab: chrome.tabs.Tab) => void;
 }
 
-// One row of the tab wall. Memoized: hovering moves the keyboard focus ring,
-// which used to re-render every row of every card (a heavy user has 50+);
-// now only the two rows whose `focused` flips re-render.
+// Memoized: hovering moves the keyboard cursor, which used to re-render
+// every row (a heavy user has 50+); now only the two whose `focused` flips.
 const TabRow = memo(function TabRow({
   tab,
   focused,
@@ -897,99 +682,68 @@ const TabRow = memo(function TabRow({
   aiSuggested,
   pinned,
   showFavicon,
-  sizes,
   onHover,
   onToggle,
   onTogglePin,
 }: TabRowProps) {
   const { t } = useTranslation();
+  const idle = tab.active || !tab.lastAccessed ? 0 : Date.now() - tab.lastAccessed;
   return (
     <Box
+      className={focused ? 'augur-row is-focused' : 'augur-row'}
       role="option"
       aria-selected={checked}
+      onMouseEnter={() => tab.id !== undefined && onHover(tab.id)}
       sx={{
+        position: 'relative',
         display: 'flex',
         alignItems: 'center',
-        gap: sizes.rowGap,
-        px: sizes.rowPaddingX,
-        py: sizes.rowPaddingY,
-        borderRadius: 1.5,
-        position: 'relative',
-        transition: 'background-color 150ms cubic-bezier(0.2, 0, 0, 1)',
-        backgroundColor: focused
-          ? 'var(--mui-palette-action-selected)'
-          : aiSuggested
-            ? 'rgba(194, 65, 12, 0.06)'
-            : 'transparent',
-        outline: focused ? '2px solid var(--mui-palette-primary-main)' : 'none',
-        outlineOffset: -2,
-        // Coral micro-glow marking AI-suggested tabs. Persistent until the
-        // user closes/clears, even if they uncheck the row — that's the
-        // visual contract for "model proposed this". Static: an infinitely
-        // animated box-shadow repaints every row on every frame.
-        boxShadow: aiSuggested
-          ? '0 0 0 1px rgba(194, 65, 12, 0.34), 0 0 12px rgba(194, 65, 12, 0.28)'
-          : 'none',
-        '&:hover': {
-          backgroundColor: 'var(--mui-palette-action-hover)',
-        },
+        gap: 1,
+        height: 30,
+        px: 1,
+        borderRadius: '6px',
+        backgroundColor: checked ? 'action.selected' : 'transparent',
+        '&:hover': { backgroundColor: checked ? 'action.selected' : 'action.hover' },
       }}
-      onMouseEnter={() => tab.id !== undefined && onHover(tab.id)}
     >
-      <Checkbox
-        size="small"
-        checked={checked}
-        onChange={() => tab.id !== undefined && onToggle(tab.id)}
-        sx={{ p: 0.25 }}
-      />
-      {tab.pinned && <PushPinIcon sx={{ fontSize: 14, color: 'text.secondary' }} />}
-      {showFavicon && tab.favIconUrl && (
-        <Avatar
-          src={tab.favIconUrl}
-          variant="rounded"
-          sx={{ width: sizes.rowFavicon, height: sizes.rowFavicon, bgcolor: 'transparent' }}
+      <Lead icon={showFavicon ? <SiteIcon src={tab.favIconUrl} /> : undefined}>
+        <Checkbox
+          size="small"
+          checked={checked}
+          onChange={() => tab.id !== undefined && onToggle(tab.id)}
+          inputProps={{ 'aria-label': tab.title || tab.url }}
+          sx={{ p: 0 }}
         />
-      )}
+      </Lead>
       <Typography
-        sx={{
-          flex: 1,
-          minWidth: 0,
-          fontSize: sizes.rowFontSize,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          cursor: 'pointer',
-        }}
-        title={tab.title ?? tab.url}
+        title={`${tab.title ?? ''}\n${tab.url ?? ''}`.trim()}
         onClick={() => activateTab(tab)}
+        sx={{ flex: 1, minWidth: 0, fontSize: 13.5, lineHeight: '30px', cursor: 'pointer', ...clipSx }}
       >
         {tab.title || tab.url}
       </Typography>
-      <Tooltip title={pinned ? t('pins.unpin') : t('pins.pin')}>
-        <IconButton
-          size="small"
-          onClick={(e) => {
-            e.stopPropagation();
-            onTogglePin(tab);
-          }}
-          sx={{ p: 0.25, color: pinned ? 'primary.main' : 'inherit' }}
-        >
-          {pinned ? <PushPinIcon sx={{ fontSize: 14 }} /> : <PushPinOutlinedIcon sx={{ fontSize: 14 }} />}
-        </IconButton>
-      </Tooltip>
-      <Tooltip title={tab.url ?? ''}>
-        <IconButton size="small" onClick={() => activateTab(tab)} sx={{ p: 0.25 }}>
-          <OpenInNewIcon sx={{ fontSize: 14 }} />
-        </IconButton>
-      </Tooltip>
-      <IconButton
-        size="small"
-        onClick={() => tab.id !== undefined && closeTabs([tab.id])}
-        sx={{ p: 0.25 }}
-        aria-label={t('tabs.closeOne')}
-      >
-        <CloseIcon sx={{ fontSize: 14 }} />
-      </IconButton>
+      {/* Resting: how long it has been ignored. Hovered: what to do with it. */}
+      <Box className="augur-rest" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0, color: 'text.secondary' }}>
+        {aiSuggested && (
+          <Tooltip title={t('tabs.suggestedMark')}>
+            <CleaningServicesIcon aria-label={t('tabs.suggestedMark')} sx={{ fontSize: 14 }} />
+          </Tooltip>
+        )}
+        {pinned && <PushPinIcon sx={{ fontSize: 13 }} />}
+        {idle >= DAY_MS && (
+          <Typography component="span" className="augur-num" sx={{ fontSize: 12 }}>
+            {formatDuration(idle, t)}
+          </Typography>
+        )}
+      </Box>
+      <Box className="augur-actions" sx={{ display: 'flex', flexShrink: 0 }}>
+        <RowAction label={pinned ? t('pins.unpin') : t('pins.pin')} active={pinned} onClick={() => onTogglePin(tab)}>
+          {pinned ? <PushPinIcon /> : <PushPinOutlinedIcon />}
+        </RowAction>
+        <RowAction label={t('tabs.closeOne')} onClick={() => tab.id !== undefined && void closeTabs([tab.id])}>
+          <CloseIcon />
+        </RowAction>
+      </Box>
     </Box>
   );
 });

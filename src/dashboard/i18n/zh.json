@@ -46,34 +46,31 @@
     "closeAllInDomain": "全部关闭",
     "stashAllInDomain": "全部暂存",
     "closeOne": "关闭该标签",
-    "dismissFromAiBatch": "保留——从 AI 清理建议中移除",
     "empty": "没有打开的标签",
-    "keyboardHint": "提示：聚焦到网格后，↑↓ 移动 · Space 选中 · Enter 切换 · Delete 关闭 · ⌘A 全选"
+    "keyboardHint": "提示：聚焦到网格后，↑↓ 移动 · Space 选中 · Enter 切换 · Delete 关闭 · ⌘A 全选",
+    "singles": "只开了一个标签的网站",
+    "pickSuggested_one": "选中 {{count}} 个建议清理的标签",
+    "pickSuggested_other": "选中 {{count}} 个建议清理的标签",
+    "suggestedMark": "可能用不上了"
   },
   "suggestions": {
     "readyEmpty": "暂时没什么够格的推荐，继续用一会儿就会再冒出来。",
     "warmup": "模型还在学习你的浏览习惯。等观察到足够数据后会开始推荐。"
   },
   "cleanup": {
-    "empty": "没什么要清理的，标签收件箱清空了。",
-    "warmup": "模型还在学你什么时候放弃一个标签。看到足够多关闭事件后就会开始标记冷门标签。",
     "close": "关闭",
     "dismiss": "保留",
-    "snooze": "稍后再提醒",
     "stash": "暂存稍后再看",
-    "acceptAll": "全部关闭",
-    "idleFor": "已闲置 {{duration}}",
-    "smartButton": "一键清理",
-    "smartTooltip": "让模型自动勾选它认为你短时间不再需要的 tab。可以取消勾选误判的——你的修正会反过来训练模型。",
-    "smartFound_one": "已勾选模型建议关闭的 {{count}} 个 tab——可以手动取消想保留的。",
-    "smartFound_other": "已勾选模型建议关闭的 {{count}} 个 tab——可以手动取消想保留的。",
-    "smartNoMatches": "模型现在对关闭任何打开的 tab 都没有把握。"
+    "acceptAll": "全部关闭"
   },
   "stash": {
     "open": "打开并从暂存移除",
     "delete": "丢弃",
     "openAll": "全部打开",
-    "fromCleanup": "来自清理"
+    "fromCleanup": "来自清理",
+    "showAll_one": "显示全部 {{count}} 个",
+    "showAll_other": "显示全部 {{count}} 个",
+    "showLess": "收起"
   },
   "workspaces": {
     "saveCurrent": "把当前会话另存为工作区",
@@ -95,7 +92,8 @@
     "renameTitle": "重命名工作区",
     "updateFromCurrent": "用当前标签覆盖更新",
     "delete": "删除",
-    "menu": "工作区操作"
+    "menu": "工作区操作",
+    "saveShort": "保存当前标签"
   },
   "today": {
     "tabsOpened": "个标签",
