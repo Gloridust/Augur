@@ -87,16 +87,17 @@ export interface PageHit {
   domain: string;
   ts?: number;
   tabId?: number;
+  icon?: string;
 }
 
-const MIN_RELEVANCE = 0.3;
+export const MIN_RELEVANCE = 0.3;
 export const MAX_HITS = 8;
 
 export async function findTabs(query: string, tabs: chrome.tabs.Tab[]): Promise<PageHit[]> {
   const all = tabs
     .filter((t) => t.id !== undefined && /^https?:/.test(t.url ?? ''))
     .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))
-    .map((t) => ({ title: t.title || t.url!, url: t.url!, domain: extractDomain(t.url), ts: t.lastAccessed, tabId: t.id }));
+    .map((t) => ({ title: t.title || t.url!, url: t.url!, domain: extractDomain(t.url), ts: t.lastAccessed, tabId: t.id, icon: t.favIconUrl }));
   return query ? rank(query, all) : all;
 }
 

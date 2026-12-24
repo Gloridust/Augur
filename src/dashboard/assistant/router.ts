@@ -70,8 +70,27 @@ const SCHEMA = {
 
 export const loadRouter = (): Promise<LMSession> => baseSession('router', PROMPTS, { temperature: 0, topK: 1 });
 
-// `previous` lets a follow-up ("再来一题", "上周的呢") keep its tool.
+// Too short, or opening with a connective, to be a request of its own:
+// "再来一题", "上周的呢", "what about yesterday".
+export function isFollowUp(text: string): boolean {
+  const s = text.trim();
+  return /[一-鿿]/.test(s)
+    ? s.length <= 8 || /^(那|再|换|还有|继续)/.test(s)
+    : s.split(/\s+/).length <= 3 || /^(and|what about|how about|another|more|same)\b/i.test(s);
+}
+
+// `previous` lets a follow-up keep its tool. Only a follow-up gets to see
+// it: shown with a complete request, the model tends to copy the old query.
 export async function route(text: string, previous?: ToolCall, signal?: AbortSignal): Promise<ToolCall> {
+  if (previous && isFollowUp(text)) {
+    const call = await ask(text, previous, signal);
+    const leaked = call.tool !== previous.tool && call.query !== '' && call.query === previous.query;
+    if (!leaked) return call;
+  }
+  return ask(text, undefined, signal);
+}
+
+async function ask(text: string, previous?: ToolCall, signal?: AbortSignal): Promise<ToolCall> {
   const s = await (await loadRouter()).clone();
   try {
     const input = previous

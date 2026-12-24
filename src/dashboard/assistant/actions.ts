@@ -23,7 +23,7 @@ export async function cleanRows(picked: TabRow[], action: 'closed' | 'stashed'):
   }
   logUiEvent({ type: 'smart_cleanup_committed', count: rows.length, meta: { surface: 'assistant', stashed: action === 'stashed' } });
   if (action === 'stashed') {
-    await stashItems(rows.map((r) => ({ url: r.url, title: r.title, source: 'cleanup' as const })));
+    await stashItems(rows.map((r) => ({ url: r.url, title: r.title, favIconUrl: r.icon, source: 'cleanup' as const })));
     notifyStashChanged();
   }
   await closeTabs(rows.map((r) => r.tabId));

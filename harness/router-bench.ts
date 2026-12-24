@@ -59,6 +59,8 @@ const CASES: Array<[string, ToolName, ToolCall?]> = [
   ['上周的呢', 'find_page', { tool: 'find_page', query: 'React 教程' }],
   ['谢谢', 'chat', { tool: 'clean_tabs', query: '' }],
   ['what is a closure?', 'chat', { tool: 'find_tab', query: 'GitHub' }],
+  ['打开我的论文工作区', 'open_workspace', { tool: 'save_workspace', query: '周末' }],
+  ['有没有开着飞书', 'find_tab', { tool: 'recap', query: '' }],
   ['换成价格更低的', 'web_search', { tool: 'web_search', query: '降噪耳机 推荐' }],
 ];
 

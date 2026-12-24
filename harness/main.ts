@@ -61,6 +61,41 @@ const open: Array<[number, number, string, string, number]> = [
   [7, 2, 'https://en.wikipedia.org/wiki/Bayes', "Bayes' theorem — Wikipedia", 400],
   [8, 2, 'https://feishu.cn/docx/weekly', '工作周报 - 飞书云文档', 3],
 ];
+// ?many: the pile a heavy user really has (median 55 tabs, mostly stale).
+if (location.search.includes('many')) {
+  const pages: Array<[string, string[]]> = [
+    ['https://github.com/', ['vercel/next.js: The React Framework', 'Issues · acme/app', 'Add retry to export by mia · Pull Request #218', 'microsoft/TypeScript', 'Actions · acme/app', 'dexie/Dexie.js']],
+    ['https://www.youtube.com/watch?v=', ['How Chrome schedules tabs', '【中字】设计系统入门', 'lofi hip hop radio', 'WebGPU in 100 seconds']],
+    ['https://www.bilibili.com/video/BV', ['React 19 新特性一口气讲完', '新加坡周末两日游攻略', '机械键盘声音对比']],
+    ['https://www.zhihu.com/question/', ['如何系统地学习前端性能优化？ - 知乎', '独立开发者怎么找到第一批用户？ - 知乎']],
+    ['https://developer.mozilla.org/docs/', ['CompressionStream - Web APIs | MDN', 'Container queries - CSS | MDN', 'IndexedDB API - Web APIs | MDN']],
+    ['https://stackoverflow.com/questions/', ['How to debounce in React hooks?', 'MV3 service worker keeps dying']],
+    ['https://www.notion.so/', ['Thesis outline', 'Reading list', '毕业论文 · 文献笔记']],
+    ['https://arxiv.org/abs/', ['Attention Is All You Need', 'Learning to Rank with Selection Bias', 'Next-Page Prediction in Browsers']],
+    ['https://docs.google.com/document/d/2', ['Interview notes — Google Docs', '开题报告 - Google 文档']],
+    ['https://www.figma.com/file/', ['Augur icon – Figma', 'Dashboard v2 – Figma']],
+    ['https://mail.google.com/mail/', ['Inbox (12) - Gmail']],
+    ['https://chatgpt.com/c/', ['React 性能优化建议', 'Regex for CJK text']],
+    ['https://claude.ai/chat/', ['Thesis structure']],
+    ['https://openrouter.ai/', ['Models | OpenRouter']],
+    ['https://shopee.sg/', ['Keychron K3 Max | Shopee Singapore', 'USB-C hub 8 in 1 | Shopee']],
+    ['https://www.amazon.sg/', ['Logitech MX Master 3S : Amazon.sg']],
+    ['https://www.ica.gov.sg/', ['ICA | Student’s Pass']],
+    ['https://www.straitstimes.com/', ['Latest news | The Straits Times']],
+    ['https://vite.dev/', ['Vite | Next Generation Frontend Tooling']],
+    ['https://react.dev/', ['useMemo – React', 'React Compiler – React']],
+    ['https://www.ntu.edu.sg/', ['Academic calendar']],
+    ['https://www.google.com/search?q=', ['chrome prompt api - Google Search', 'laksa near bugis - Google Search', 'indexeddb quota - Google Search']],
+    ['https://github.com/acme/app/', ['Pull requests · acme/app']],
+  ];
+  let id = 100;
+  for (const [base, titles] of pages) {
+    for (const [i, title] of titles.entries()) {
+      const url = title.startsWith('Pull requests') ? 'https://github.com/acme/app/pulls' : `${base}${i}`;
+      open.push([id++, (id % 3) + 1, url, title, 2 + ((id * 37) % 300)]);
+    }
+  }
+}
 for (const [id, windowId, url, title, h] of open) {
   tabs.set(id, { id, windowId, url, title, active: id === 1 || id === 5, lastAccessed: now - h * HOUR, index: id });
 }
@@ -111,5 +146,20 @@ async function seed() {
 
 await import('../src/background/index');
 await seed();
+if (location.search.includes('many')) {
+  const { db } = await import('../src/shared/db');
+  if ((await db.stash.count()) === 0) {
+    const page = (url: string, title: string) => ({ url, title, pinned: false });
+    await db.stash.bulkAdd(
+      [['https://web.dev/articles/inp', 'Interaction to Next Paint (INP)'], ['https://www.nngroup.com/articles/tabs/', 'Tabs, Used Right'], ['https://sspai.com/post/1', '2026 年终盘点 - 少数派']].map(
+        ([url, title], i) => ({ url, title, domain: new URL(url).hostname, source: 'manual', stashedAt: now - i * 30 * HOUR }),
+      ) as never[],
+    );
+    await db.workspaces.bulkAdd([
+      { name: '毕业论文', tabs: [page('https://arxiv.org/abs/1', 'Attention'), page('https://www.notion.so/1', 'Thesis outline'), page('https://docs.google.com/document/d/9', '开题报告')], domains: ['arxiv.org', 'notion.so', 'docs.google.com'], createdAt: now - 50 * HOUR, updatedAt: now - 5 * HOUR },
+      { name: 'Augur dev', tabs: [page('https://github.com/acme/app', 'acme/app'), page('https://vite.dev/', 'Vite')], domains: ['github.com', 'vite.dev'], createdAt: now - 90 * HOUR, updatedAt: now - 70 * HOUR },
+    ] as never[]);
+  }
+}
 (window as unknown as { __augur: unknown }).__augur = { chrome, tabs, rpcCounts, ChromeEvent };
 await import('../src/dashboard/main');

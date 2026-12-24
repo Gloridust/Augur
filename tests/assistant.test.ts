@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseBlocks } from '../src/dashboard/assistant/Markdown';
 import { relevance, timeRange } from '../src/dashboard/assistant/lookup';
 import { loadProgress } from '../src/dashboard/assistant/nano';
-import { parseToolCall } from '../src/dashboard/assistant/router';
+import { isFollowUp, parseToolCall } from '../src/dashboard/assistant/router';
 import { bestParagraphs, duplicates, searchQuery, toQuestion } from '../src/dashboard/assistant/tools';
 
 afterEach(() => vi.restoreAllMocks());
@@ -39,6 +39,14 @@ describe('assistant', () => {
     expect(searchQuery('search the web: who invented the transistor', 'x')).toBe('who invented the transistor');
     expect(searchQuery('明天新加坡天气怎样', 'x')).toBe('明天新加坡天气怎样');
     expect(searchQuery('换成更便宜的', '降噪耳机 便宜')).toBe('降噪耳机 便宜');
+  });
+
+  it('shows the previous request only to messages that need it', () => {
+    expect(isFollowUp('再来一题')).toBe(true);
+    expect(isFollowUp('上周的呢')).toBe(true);
+    expect(isFollowUp('打开我的论文工作区')).toBe(false);
+    expect(isFollowUp('what about last week')).toBe(true);
+    expect(isFollowUp('open my thesis workspace please')).toBe(false);
   });
 
   it('keeps one copy of a duplicate, never the active or a pinned one', () => {

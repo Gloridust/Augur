@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Box, Button, ButtonBase, Checkbox, InputBase, Stack, Typography } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
+import PublicIcon from '@mui/icons-material/Public';
 import { restoreWorkspace, saveWorkspace } from '../api/recommendations';
 import { notifyWorkspacesChanged, tabsFromCurrent } from '../components/WorkspacesSection';
 import { toast } from '../components/Toaster';
@@ -84,28 +85,20 @@ function Footer({ children }: { children: ReactNode }) {
   );
 }
 
-function Icon({ url }: { url: string }) {
-  let host = '';
-  try {
-    host = new URL(url).hostname;
-  } catch {
-    // leave blank
-  }
-  return (
-    <Box
-      component="img"
-      alt=""
-      loading="lazy"
-      src={`https://www.google.com/s2/favicons?sz=64&domain=${host}`}
-      sx={{ width: 16, height: 16, flexShrink: 0, borderRadius: 0.5 }}
-    />
+// Only the icon the tab already has. Asking a favicon service for a page
+// out of the user's history would tell it which sites they visit.
+function Icon({ src }: { src?: string }) {
+  return src ? (
+    <Box component="img" alt="" src={src} sx={{ width: 16, height: 16, flexShrink: 0, borderRadius: 0.5 }} />
+  ) : (
+    <PublicIcon sx={{ fontSize: 16, flexShrink: 0, color: 'text.disabled' }} />
   );
 }
 
-function Line({ url, title, note }: { url: string; title: string; note?: string }) {
+function Line({ icon, title, note }: { icon?: string; title: string; note?: string }) {
   return (
     <>
-      <Icon url={url} />
+      <Icon src={icon} />
       <Box sx={{ minWidth: 0, flex: 1, textAlign: 'left' }}>
         <Typography noWrap sx={{ fontSize: 13, lineHeight: 1.35 }}>
           {title}
@@ -138,7 +131,7 @@ function Pages({ card }: { card: Of<'pages'> }) {
       {card.items.map((p, i) => (
         <ButtonBase key={`${p.url}-${i}`} sx={rowSx} onClick={() => void openPage(p)}>
           <Line
-            url={p.url}
+            icon={p.icon}
             title={p.title}
             note={p.ts ? `${p.domain} · ${t('ai.tools.ago', { ago: ago(Date.now() - p.ts, t) })}` : p.domain}
           />
@@ -247,7 +240,7 @@ function Clean({ card, update }: Props<'clean'>) {
         {card.rows.map((r: TabRow) => (
           <Box component="label" key={r.tabId} sx={{ ...rowSx, py: 0.4, cursor: 'pointer' }}>
             <Checkbox size="small" checked={picked.has(r.tabId)} onChange={() => toggle(r.tabId)} />
-            <Line url={r.url} title={r.title} note={r.note} />
+            <Line icon={r.icon} title={r.title} note={r.note} />
           </Box>
         ))}
       </Box>

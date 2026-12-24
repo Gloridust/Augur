@@ -8,6 +8,7 @@ export interface TabRow {
   tabId: number;
   title: string;
   url: string;
+  icon?: string;
   note: string;
   // Present when the cleanup model proposed it — sent back as feedback.
   cleanup?: { reason: string; features: CleanupFeatures };
