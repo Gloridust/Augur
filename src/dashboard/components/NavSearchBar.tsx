@@ -295,7 +295,6 @@ export function NavSearchBar({ variant = 'nav' }: Props) {
       <ClickAwayListener onClickAway={() => setOpen(false)}>
         <Box>
           <Box
-            className="augur-ground"
             sx={{
               display: 'flex',
               alignItems: 'center',
@@ -305,8 +304,9 @@ export function NavSearchBar({ variant = 'nav' }: Props) {
               pr: 1,
               borderRadius: 999,
               backgroundColor: 'var(--mui-palette-background-paper)',
-              transition: 'box-shadow 150ms ease',
-              '&:focus-within': { boxShadow: '0 0 0 2px var(--sky-mark)' },
+              border: '1px solid var(--mui-palette-divider)',
+              transition: 'border-color 150ms ease',
+              '&:focus-within': { borderColor: 'primary.main' },
             }}
           >
             <Tooltip title={t('search.engineSwitchHint')}>

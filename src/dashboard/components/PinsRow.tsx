@@ -59,7 +59,7 @@ function PinChip({
         borderRadius: '10px',
         opacity: isDragging ? 0.4 : 1,
         // Where it would land.
-        boxShadow: isDropTarget ? 'inset 2px 0 0 #fff' : 'none',
+        boxShadow: isDropTarget ? 'inset 2px 0 0 var(--mui-palette-primary-main)' : 'none',
         transition: 'background-color 120ms ease',
         '&:hover': { backgroundColor: 'action.hover' },
       }}
@@ -86,9 +86,10 @@ function PinChip({
           top: -4,
           right: -4,
           p: '3px',
-          color: 'var(--sky)',
-          backgroundColor: '#fff',
-          '&:hover': { backgroundColor: '#fff' },
+          color: 'text.secondary',
+          backgroundColor: 'background.paper',
+          border: '1px solid var(--mui-palette-divider)',
+          '&:hover': { backgroundColor: 'background.paper', color: 'text.primary' },
         }}
       >
         <CloseIcon sx={{ fontSize: 12 }} />

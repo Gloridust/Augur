@@ -94,7 +94,7 @@ export function Insights() {
                         borderRadius: '3px',
                         backgroundColor:
                           v > 0 && max > 0
-                            ? `color-mix(in srgb, var(--mark) ${Math.round(14 + 86 * (v / max))}%, transparent)`
+                            ? `color-mix(in srgb, var(--mui-palette-primary-main) ${Math.round(14 + 86 * (v / max))}%, transparent)`
                             : 'action.hover',
                       }}
                     />
@@ -134,7 +134,7 @@ export function Insights() {
                       height: 10,
                       borderRadius: '3px',
                       width: `${longest > 0 ? Math.max(1, (row.totalMs / longest) * 100) : 0}%`,
-                      backgroundColor: 'var(--mark)',
+                      backgroundColor: 'var(--mui-palette-primary-main)',
                     }}
                   />
                   <Typography className="augur-num" sx={{ fontSize: 12.5, color: 'text.secondary' }}>

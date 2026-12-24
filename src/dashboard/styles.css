@@ -1,47 +1,5 @@
 /* Augur · global styles */
 
-/* The sky. One flat colour per part of the day, dark enough for white text
-   (≥ 5:1). `data-sky` is set in App. */
-html {
-  --sky: #2c6390;
-  --sky-mark: #ffa583;
-  /* Data marks (Insights): the sky's blue, not the action colour. */
-  --mark: #2c6390;
-  /* The ground's own values, readable from inside .augur-sky. */
-  --ground-text: var(--mui-palette-text-primary);
-  --ground-text-2: var(--mui-palette-text-secondary);
-  --ground-divider: var(--mui-palette-divider);
-  --ground-hover: var(--mui-palette-action-hover);
-  --ground-primary: var(--mui-palette-primary-main);
-}
-html[data-sky='morning'] { --sky: #33607e; }
-html[data-sky='evening'] { --sky: #474e78; }
-html[data-sky='night'] { --sky: #22354d; }
-html[data-mui-color-scheme='dark'] { --sky: #1f4562; --mark: #6fa9d3; }
-html[data-mui-color-scheme='dark'][data-sky='morning'] { --sky: #28495f; }
-html[data-mui-color-scheme='dark'][data-sky='evening'] { --sky: #323859; }
-html[data-mui-color-scheme='dark'][data-sky='night'] { --sky: #1b2b40; }
-
-/* Anything inside the sky uses the same components with light-on-sky
-   values; .augur-ground switches back for a paper surface within it. */
-.augur-sky {
-  --mui-palette-text-primary: #fff;
-  --mui-palette-text-secondary: rgba(255, 255, 255, 0.85);
-  --mui-palette-divider: rgba(255, 255, 255, 0.22);
-  --mui-palette-action-hover: rgba(255, 255, 255, 0.12);
-  --mui-palette-primary-main: var(--sky-mark);
-  background-color: var(--sky);
-  color: #fff;
-}
-.augur-ground {
-  --mui-palette-text-primary: var(--ground-text);
-  --mui-palette-text-secondary: var(--ground-text-2);
-  --mui-palette-divider: var(--ground-divider);
-  --mui-palette-action-hover: var(--ground-hover);
-  --mui-palette-primary-main: var(--ground-primary);
-  color: var(--ground-text);
-}
-
 /* Row controls appear with the pointer or keyboard, and are always there
    where there is no pointer to hover with. In the tab list they take the
    place of the resting details and the site icon. */
@@ -110,7 +68,7 @@ table {
 }
 
 ::selection {
-  background: rgba(185, 60, 10, 0.22);
+  background: rgba(194, 65, 12, 0.22);
   color: inherit;
 }
 
@@ -120,21 +78,21 @@ table {
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(22, 32, 43, 0.22);
+  background: rgba(31, 30, 27, 0.22);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(22, 32, 43, 0.34);
+  background: rgba(31, 30, 27, 0.34);
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 
 html[data-mui-color-scheme='dark'] ::-webkit-scrollbar-thumb {
-  background: rgba(226, 236, 246, 0.18);
+  background: rgba(241, 236, 226, 0.18);
 }
 html[data-mui-color-scheme='dark'] ::-webkit-scrollbar-thumb:hover {
-  background: rgba(226, 236, 246, 0.28);
+  background: rgba(241, 236, 226, 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {

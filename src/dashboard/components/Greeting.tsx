@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { MagicBall } from './MagicBall';
 import { useUserName } from '../hooks/useUserName';
 
-export function timeBucket(hour: number): 'morning' | 'afternoon' | 'evening' | 'night' {
+function timeBucket(hour: number): 'morning' | 'afternoon' | 'evening' | 'night' {
   if (hour >= 5 && hour < 12) return 'morning';
   if (hour >= 12 && hour < 18) return 'afternoon';
   if (hour >= 18 && hour < 23) return 'evening';

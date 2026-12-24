@@ -91,9 +91,10 @@ export function Suggestions() {
                   pl: 1.25,
                   pr: 0.5,
                   borderRadius: '10px',
-                  backgroundColor: 'rgba(8, 16, 26, 0.2)',
-                  transition: 'background-color 120ms ease',
-                  '&:hover': { backgroundColor: 'rgba(8, 16, 26, 0.36)' },
+                  backgroundColor: 'background.paper',
+                  border: '1px solid var(--mui-palette-divider)',
+                  transition: 'border-color 120ms ease',
+                  '&:hover': { borderColor: 'text.secondary' },
                 }}
               >
                 <Box component="button" type="button" onClick={() => void onOpen(c)} sx={{ ...rowButtonSx, height: '100%' }}>

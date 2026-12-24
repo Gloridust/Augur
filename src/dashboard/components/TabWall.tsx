@@ -524,7 +524,7 @@ export function TabWall() {
             backgroundColor: 'background.paper',
             border: '1px solid',
             borderColor: 'divider',
-            boxShadow: '0 6px 18px -10px rgba(16, 24, 34, 0.45)',
+            boxShadow: '0 6px 18px -10px rgba(31, 30, 27, 0.4)',
           }}
         >
           <Typography className="augur-num" noWrap sx={{ fontSize: 13.5, fontWeight: 600 }}>

@@ -394,7 +394,7 @@ npm run release          # → augur-v<version>-cws.zip with pre-flight checks
 - Onboarding · settings (incl. debug panel) · 引导 · 设置 · 调试面板
 - Tab stash · workspaces · today recap · cleanup inline card · 暂存 · 工作区 · 今日 · 内联清理
 - Web search bar with engine memory · 引擎记忆搜索栏
-- Sky-and-ground theme · custom mark · Italiana wordmark · 3D MagicBall · 天空与地面主题 · 定制 mark · 3D 球
+- Warm paper theme · custom mark · Italiana wordmark · 3D MagicBall · 暖纸主题 · 定制 mark · 3D 球
 - Full keyboard nav · ⌘K palette deprecated in favor of inline filters · 全键盘导航
 - Oracle Hint dynamic-island capsule for high-confidence next-tab predictions · 灵动岛风预测胶囊
 - Augur AI: Chrome built-in Gemini Nano chat in the nav, cross-tab synced via `chrome.storage.session`, 30-min idle clear · 顶栏内置 Gemini Nano 对话，跨标签同步 + 30 分钟自动清空

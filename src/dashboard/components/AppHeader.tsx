@@ -21,7 +21,7 @@ export function AppHeader({ onOpenSettings }: Props) {
   const { available: aiAvailable } = useAiCapability();
   const [assistantEnabled] = useAiAssistantPref();
   return (
-    <AppBar position="sticky" className="augur-sky">
+    <AppBar position="sticky">
       <Toolbar
         disableGutters
         sx={{

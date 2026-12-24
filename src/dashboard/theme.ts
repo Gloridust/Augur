@@ -1,46 +1,42 @@
 import { extendTheme } from '@mui/material/styles';
 
-// Augur · Sky and ground
+// Augur · Paper theme
 //
-// An augur marked out a piece of sky and read it. The page is that: a band
-// of sky on top (search, pins, what you probably want next), the ground
-// below (what is open). The sky's colour follows the time of day — see
-// styles.css; everything here is the ground.
-//
-//   - Cool haze and ink neutrals; coral is the mark, the primary action and
-//     the current selection, nothing else.
+//   - A warm cream canvas with warm ink. Coral is the brand: the mark, the
+//     primary action, the current selection, and data marks. No other hue.
 //   - One family, the system sans. The Italiana wordmark is the exception.
-//   - Lists sit on the ground without boxes; paper is for things that float
-//     (menus, dialogs, fields).
+//   - Lists sit on the canvas without boxes; paper is for tiles and for
+//     things that float (menus, dialogs, fields).
 
 const SANS =
   'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", Helvetica, Arial, sans-serif';
 
-const CORAL = '#B93C0A';
-const CORAL_LIGHT = '#FBDCCB';
-const CORAL_DARK = '#8F2D06';
-const CORAL_ON_DARK = '#F08A62';
+// Coral / terracotta palette used for the brand mark and primary action.
+const CORAL = '#C2410C';
+const CORAL_LIGHT = '#FED7AA';
+const CORAL_DARK = '#9A3412';
+const CORAL_ON_DARK = '#E58660';
 
 const LIGHT = {
-  bg: '#E9EEF2',
-  paper: '#FBFCFD',
-  text: '#16202B',
-  textSecondary: '#526071',
-  divider: 'rgba(22, 32, 43, 0.10)',
-  border: 'rgba(22, 32, 43, 0.14)',
-  hover: 'rgba(22, 32, 43, 0.055)',
-  selected: 'rgba(22, 32, 43, 0.09)',
+  bg: '#F5F2EB',           // outer canvas (warm cream)
+  paper: '#FCFAF5',        // cards, dialogs (slightly lighter)
+  text: '#1F1E1B',
+  textSecondary: 'rgba(31, 30, 27, 0.62)',
+  divider: 'rgba(31, 30, 27, 0.08)',
+  border: 'rgba(31, 30, 27, 0.10)',
+  hover: 'rgba(31, 30, 27, 0.05)',
+  selected: 'rgba(31, 30, 27, 0.08)',
 };
 
 const DARK = {
-  bg: '#10171F',
-  paper: '#1A232E',
-  text: '#E7EDF3',
-  textSecondary: '#9DABB9',
-  divider: 'rgba(226, 236, 246, 0.10)',
-  border: 'rgba(226, 236, 246, 0.15)',
-  hover: 'rgba(226, 236, 246, 0.07)',
-  selected: 'rgba(226, 236, 246, 0.12)',
+  bg: '#1B1815',
+  paper: '#262220',
+  text: '#F1ECE2',
+  textSecondary: 'rgba(241, 236, 226, 0.62)',
+  divider: 'rgba(241, 236, 226, 0.08)',
+  border: 'rgba(241, 236, 226, 0.12)',
+  hover: 'rgba(241, 236, 226, 0.06)',
+  selected: 'rgba(241, 236, 226, 0.10)',
 };
 
 export const theme = extendTheme({
@@ -68,11 +64,11 @@ export const theme = extendTheme({
       palette: {
         primary: {
           main: CORAL_ON_DARK,
-          light: '#432113',
+          light: '#3D1F0E',
           dark: CORAL_LIGHT,
-          contrastText: '#1B0E08',
+          contrastText: '#1B1815',
         },
-        secondary: { main: '#94B1C9', contrastText: '#10171F' },
+        secondary: { main: '#94B1C9', contrastText: '#1B1815' },
         background: { default: DARK.bg, paper: DARK.paper },
         text: { primary: DARK.text, secondary: DARK.textSecondary },
         divider: DARK.divider,
@@ -176,7 +172,20 @@ export const theme = extendTheme({
     },
     MuiAppBar: {
       defaultProps: { elevation: 0, color: 'transparent' },
-      styleOverrides: { root: { backgroundColor: 'var(--sky)', color: '#fff', boxShadow: 'none' } },
+      styleOverrides: {
+        root: ({ theme: t }) => ({
+          backgroundColor: 'rgba(245, 242, 235, 0.85)',
+          backdropFilter: 'saturate(140%) blur(14px)',
+          WebkitBackdropFilter: 'saturate(140%) blur(14px)',
+          borderBottom: `1px solid ${LIGHT.divider}`,
+          color: 'var(--mui-palette-text-primary)',
+          boxShadow: 'none',
+          ...t.applyStyles('dark', {
+            backgroundColor: 'rgba(27, 24, 21, 0.85)',
+            borderBottom: `1px solid ${DARK.divider}`,
+          }),
+        }),
+      },
     },
     MuiDialog: {
       styleOverrides: {
@@ -223,16 +232,16 @@ export const theme = extendTheme({
           minHeight: 32,
           '&:hover': { backgroundColor: LIGHT.hover },
           '&.Mui-selected': {
-            backgroundColor: 'rgba(185, 60, 10, 0.10)',
+            backgroundColor: 'rgba(194, 65, 12, 0.10)',
             color: CORAL,
-            '&:hover': { backgroundColor: 'rgba(185, 60, 10, 0.16)' },
+            '&:hover': { backgroundColor: 'rgba(194, 65, 12, 0.16)' },
           },
           ...t.applyStyles('dark', {
             '&:hover': { backgroundColor: DARK.hover },
             '&.Mui-selected': {
-              backgroundColor: 'rgba(240, 138, 98, 0.16)',
+              backgroundColor: 'rgba(229, 134, 96, 0.16)',
               color: CORAL_ON_DARK,
-              '&:hover': { backgroundColor: 'rgba(240, 138, 98, 0.24)' },
+              '&:hover': { backgroundColor: 'rgba(229, 134, 96, 0.24)' },
             },
           }),
         }),
@@ -257,13 +266,13 @@ export const theme = extendTheme({
       styleOverrides: {
         tooltip: {
           borderRadius: 6,
-          backgroundColor: 'rgba(22, 32, 43, 0.92)',
-          color: '#FBFCFD',
+          backgroundColor: 'rgba(31, 30, 27, 0.92)',
+          color: '#FCFAF5',
           fontSize: '0.75rem',
           paddingBlock: 5,
           paddingInline: 9,
         },
-        arrow: { color: 'rgba(22, 32, 43, 0.92)' },
+        arrow: { color: 'rgba(31, 30, 27, 0.92)' },
       },
     },
     MuiChip: {
@@ -273,10 +282,10 @@ export const theme = extendTheme({
           fontWeight: 500,
           fontSize: '0.75rem',
           height: 24,
-          backgroundColor: 'rgba(22, 32, 43, 0.06)',
+          backgroundColor: 'rgba(31, 30, 27, 0.06)',
           color: 'var(--mui-palette-text-primary)',
           ...t.applyStyles('dark', {
-            backgroundColor: 'rgba(226, 236, 246, 0.08)',
+            backgroundColor: 'rgba(241, 236, 226, 0.08)',
           }),
         }),
         outlined: ({ theme: t }) => ({
@@ -288,10 +297,10 @@ export const theme = extendTheme({
           // Coral chip for "selected" emphasis
         },
         colorPrimary: ({ theme: t }) => ({
-          backgroundColor: 'rgba(185, 60, 10, 0.10)',
+          backgroundColor: 'rgba(194, 65, 12, 0.10)',
           color: CORAL,
           ...t.applyStyles('dark', {
-            backgroundColor: 'rgba(240, 138, 98, 0.18)',
+            backgroundColor: 'rgba(229, 134, 96, 0.18)',
             color: CORAL_ON_DARK,
           }),
         }),
@@ -302,10 +311,10 @@ export const theme = extendTheme({
         root: ({ theme: t }) => ({
           padding: 2,
           borderRadius: 8,
-          backgroundColor: 'rgba(22, 32, 43, 0.05)',
+          backgroundColor: 'rgba(31, 30, 27, 0.05)',
           border: `1px solid ${LIGHT.border}`,
           ...t.applyStyles('dark', {
-            backgroundColor: 'rgba(226, 236, 246, 0.05)',
+            backgroundColor: 'rgba(241, 236, 226, 0.05)',
             border: `1px solid ${DARK.border}`,
           }),
         }),
@@ -324,13 +333,13 @@ export const theme = extendTheme({
           fontSize: 12,
           minHeight: 0,
           '&.Mui-selected': {
-            backgroundColor: '#FBFCFD',
+            backgroundColor: '#FCFAF5',
             color: 'var(--mui-palette-text-primary)',
             boxShadow: '0 1px 2px rgba(0, 0, 0, 0.06)',
           },
           ...t.applyStyles('dark', {
             '&.Mui-selected': {
-              backgroundColor: 'rgba(226, 236, 246, 0.10)',
+              backgroundColor: 'rgba(241, 236, 226, 0.10)',
               color: 'var(--mui-palette-text-primary)',
               boxShadow: 'none',
             },
@@ -347,7 +356,7 @@ export const theme = extendTheme({
             borderColor: LIGHT.border,
           },
           '&:hover .MuiOutlinedInput-notchedOutline': {
-            borderColor: 'rgba(22, 32, 43, 0.20)',
+            borderColor: 'rgba(31, 30, 27, 0.20)',
           },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
             borderColor: CORAL,
@@ -359,7 +368,7 @@ export const theme = extendTheme({
               borderColor: DARK.border,
             },
             '&:hover .MuiOutlinedInput-notchedOutline': {
-              borderColor: 'rgba(226, 236, 246, 0.20)',
+              borderColor: 'rgba(241, 236, 226, 0.20)',
             },
             '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
               borderColor: CORAL_ON_DARK,

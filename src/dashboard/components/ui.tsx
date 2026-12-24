@@ -12,8 +12,8 @@ export function faviconFor(url: string | undefined, own?: string): string | unde
   }
 }
 
-// `plate` puts the icon on white: on the sky, a black GitHub mark would
-// disappear.
+// `plate` puts the icon on white: in dark mode a black GitHub mark
+// would disappear.
 export function SiteIcon({ src, size = 16, plate = false }: { src?: string; size?: number; plate?: boolean }) {
   const icon = src ? (
     <Box
@@ -25,7 +25,7 @@ export function SiteIcon({ src, size = 16, plate = false }: { src?: string; size
       sx={{ width: size, height: size, borderRadius: '3px', display: 'block', flexShrink: 0 }}
     />
   ) : (
-    <PublicIcon sx={{ fontSize: size, color: plate ? '#526071' : 'text.disabled', display: 'block', flexShrink: 0 }} />
+    <PublicIcon sx={{ fontSize: size, color: plate ? 'rgba(31, 30, 27, 0.62)' : 'text.disabled', display: 'block', flexShrink: 0 }} />
   );
   if (!plate) return icon;
   return (

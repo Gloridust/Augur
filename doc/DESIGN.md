@@ -4,32 +4,25 @@ The visual identity, theme tokens and component decisions behind Augur. · Augur
 
 ---
 
-## 1. Sky and ground
+## 1. Principles
 
-An augur marked out a piece of sky and read it for signs. The page is that:
-
-- **The sky**, a band across the top: search, greeting, pins, and what Augur thinks you want next. It is one flat colour that follows the time of day.
-- **The ground**, everything below: the tabs you have open, and beside them cleanup suggestions, workspaces and the stash. Zen mode is all sky.
-
-It is a tool people see fifty times a day, so it is judged on how fast you find a tab. Lists sit on the ground without boxes. Paper is only for things that float: menus, dialogs, the search field.
+Augur is a tool people see fifty times a day, so it is judged on how fast you find a tab. The page is one warm cream canvas: search, greeting, pins and suggestions on top; below them the tabs you have open, and beside those cleanup suggestions, workspaces and the stash. Lists sit on the canvas without boxes. Paper is for suggestion tiles and for things that float: menus, dialogs, the search field.
 
 ## 2. Colour
 
-Ground tokens are in [`theme.ts`](../src/dashboard/theme.ts), sky tokens in [`styles.css`](../src/dashboard/styles.css). Components read CSS variables, so one component works in both schemes.
+Cream, warm ink and coral. This palette is the brand: change layout and components freely, but don't add another hue. Tokens are in [`theme.ts`](../src/dashboard/theme.ts); components read CSS variables, so one component works in both schemes.
 
 | Token | Light | Dark |
 |---|---|---|
-| Ground | `#E9EEF2` | `#10171F` |
-| Paper | `#FBFCFD` | `#1A232E` |
-| Text / secondary | `#16202B` / `#526071` | `#E7EDF3` / `#9DABB9` |
-| Primary (coral) | `#B93C0A` | `#F08A62` |
-| Data marks | `#2C6390` | `#6FA9D3` |
-| Sky: morning / day / evening / night | `#33607E` / `#2C6390` / `#474E78` / `#22354D` | `#28495F` / `#1F4562` / `#323859` / `#1B2B40` |
+| Canvas | `#F5F2EB` | `#1B1815` |
+| Paper | `#FCFAF5` | `#262220` |
+| Text | `#1F1E1B` | `#F1ECE2` |
+| Secondary text | text at 62% | text at 62% |
+| Primary (coral) | `#C2410C` | `#E58660` |
 
-- **Coral means one of three things:** the mark, the primary action, the current selection. Charts use the sky's blue so they don't look clickable.
-- **On the sky**, wrap content in `.augur-sky`; it re-points the text, divider and hover variables to light-on-sky values. `.augur-ground` switches back for a paper surface inside it (the search field).
-- Text is at least 4.5:1 on its background, in all eight skies. Tiles on the sky are darker than it, not lighter: a white wash drops secondary text below that.
-- Site icons on the sky sit on a white plate, or a black GitHub mark would disappear.
+- **Coral** is the mark, the primary action, the current selection, and data marks in Insights.
+- Text is at least 4.5:1 on its background.
+- Pin and suggestion icons sit on a white plate, or a black GitHub mark would disappear in dark mode.
 
 ## 3. Type
 
@@ -76,7 +69,7 @@ Hover and selection change in 120–150 ms. Only OracleHint has an entrance (440
 
 ## 7. Layout
 
-Content is capped at 1800 px. From 1200 px up, the ground is the tab list plus a 320 px side column; below that the side column moves under the list. Insights run full width at the bottom.
+Content is capped at 1800 px. From 1200 px up, the lower part is the tab list plus a 320 px side column; below that the side column moves under the list. Insights run full width at the bottom.
 
 ## 8. Languages
 
