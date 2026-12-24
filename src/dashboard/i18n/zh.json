@@ -301,7 +301,7 @@
       "cancel": "取消",
       "deleted_one": "已从 Chrome 和 Augur 里删除 {{count}} 个网页的记录",
       "deleted_other": "已从 Chrome 和 Augur 里删除 {{count}} 个网页的记录",
-      "deleteFailed": "没有删除成功，请再试一次。",
+      "deleteFailed": "没有全部删除成功，请再试一次。",
       "addresses_one": "{{count}} 个网址",
       "addresses_other": "{{count}} 个网址"
     },

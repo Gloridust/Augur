@@ -307,7 +307,7 @@
       "cancel": "Cancel",
       "deleted_one": "Deleted {{count}} page from Chrome and Augur",
       "deleted_other": "Deleted {{count}} pages from Chrome and Augur",
-      "deleteFailed": "Nothing was deleted. Try again.",
+      "deleteFailed": "Not everything could be deleted. Try again.",
       "addresses_one": "{{count}} address",
       "addresses_other": "{{count}} addresses"
     },

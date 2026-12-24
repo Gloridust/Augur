@@ -329,7 +329,7 @@ function ForgetList({ card, busy, onDone }: { card: Of<'forget'>; busy: boolean;
       <Footer>
         {sure ? (
           <>
-            <Typography sx={{ flex: '1 1 220px', fontSize: 12.5, lineHeight: 1.5 }}>
+            <Typography ref={(el: HTMLElement | null) => el?.parentElement?.scrollIntoView({ block: 'nearest' })} sx={{ flex: '1 1 280px', fontSize: 12.5, lineHeight: 1.5 }}>
               {t(sites && card.start !== undefined ? 'ai.card.deleteSurePeriod' : 'ai.card.deleteSure', { count: pages })}
             </Typography>
             <Button size="small" variant="text" disabled={working} onClick={() => setSure(false)}>
@@ -586,7 +586,7 @@ export function Steps({ steps }: { steps: Step[] }) {
   return (
     <Stack spacing={0.25}>
       {steps.map((s, i) => {
-        const given = Object.entries(s.args).filter(([, v]) => v !== '' && v !== 0 && v !== 'any');
+        const given = Object.entries(s.args).filter(([, v]) => v !== '' && v !== 0 && !['any', 'yes', 'no'].includes(String(v)));
         return (
           <Box
             key={i}

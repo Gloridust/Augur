@@ -3,7 +3,7 @@
 // appears in the router's own examples.
 import { fillArgs, nextCall, route, type ToolCall } from '../src/dashboard/assistant/agent';
 import type { Args } from '../src/dashboard/assistant/tool';
-import { pickPrivate } from '../src/dashboard/assistant/forget';
+import { meansShown, pickPrivate } from '../src/dashboard/assistant/forget';
 import { pickSites } from '../src/dashboard/assistant/lookup';
 import { resolvePeriod } from '../src/dashboard/assistant/period';
 import { toolNamed } from '../src/dashboard/assistant/tools';
@@ -292,7 +292,7 @@ for (const [text, onScreen, period, what] of only && only !== 'delete' ? [] : Ar
   const tool = toolNamed('delete_history')!;
   const context = tool.context!({ shown: Array(onScreen).fill({}) });
   const got = await fillArgs(tool, text, undefined, undefined, context).catch((e) => ({ error: String(e) }) as Args);
-  const shown = got.on_screen === 'yes' && onScreen > 0;
+  const shown = meansShown(got, onScreen);
   if (what === 'shown' ? shown : !shown && got.what === what && same(got, period)) result.deleteOk++;
   else result.wrong.push(`${text} (${onScreen} on screen) → ${JSON.stringify(got)}, want ${what} ${JSON.stringify(period)}`);
 }

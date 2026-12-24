@@ -306,11 +306,15 @@ try {
     out.others = await left('site2.example');
     ok.push((await rpc({ sites: ['stackoverflow.localhost'] })).ok);
     out.site = [await left('stackoverflow.localhost'), await logged('stackoverflow.localhost'), await logged('github.localhost')];
+    const t0 = performance.now();
+    ok.push((await rpc({ sites: Array.from({ length: 14 }, (_, i) => 'site' + (i + 10) + '.example'), start: Date.now() - 864e5, end: Date.now() + 1000 })).ok);
+    out.many = [await left('site10.example') + await left('site23.example'), await left('site24.example') + await left('site9.example'), Math.round(performance.now() - t0)];
     out.ok = ok;
     return out;
   })()`);
   check('history.forget deletes a page and nothing next to it', gone.before[0] === 75 && gone.page[0] === 0 && gone.page[1] === 74, JSON.stringify(gone));
   check('history.forget deletes one visit inside a period', gone.visits[0] === 2 && gone.visits[1] === 1 && gone.others === 75, JSON.stringify(gone.visits));
+  check('history.forget deletes 1,050 single visits in under 10 s', gone.many[0] === 0 && gone.many[1] === 150 && gone.many[2] < 10_000, JSON.stringify(gone.many));
   check('history.forget deletes a site from Chrome and the log', gone.ok.every(Boolean) && gone.before[1] > 0 && gone.site[0] === 0 && gone.site[1] === 0 && gone.site[2] > 0, JSON.stringify(gone.site));
 
   // ── 6. Export + debug bundle through the real Settings UI ────────────

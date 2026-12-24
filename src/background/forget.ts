@@ -44,10 +44,14 @@ async function forgetInChrome({ pages, sites, start, end }: Forget): Promise<num
     urls.map(async (url) => {
       if (start === undefined && end === undefined) return chrome.history.deleteUrl({ url });
       // Only the visits inside the period. Chrome deletes by page or by
-      // time, so each visit goes as a sliver of time around it.
-      for (const { visitTime } of await chrome.history.getVisits({ url })) {
-        if (visitTime !== undefined && within(visitTime, start, end)) {
-          await chrome.history.deleteRange({ startTime: visitTime - 0.01, endTime: visitTime + 0.01 });
+      // time, so each visit goes as the microsecond it happened in: any wider
+      // takes other sites' visits along when tabs load together. Times are
+      // rounded on the way, so look again, and widen a little if it is there.
+      for (const width of [0.001, 0.003, 0.01]) {
+        const inside = (await chrome.history.getVisits({ url })).filter((v) => v.visitTime !== undefined && within(v.visitTime, start, end));
+        if (inside.length === 0) return;
+        for (const { visitTime } of inside) {
+          await chrome.history.deleteRange({ startTime: visitTime! - (width - 0.001) / 2, endTime: visitTime! + (width + 0.001) / 2 });
         }
       }
     }),

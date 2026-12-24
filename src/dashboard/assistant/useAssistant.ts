@@ -295,7 +295,7 @@ export function useAssistant() {
     async (id: string, what: Forget, count: number) => {
       dropSession('chat'); // it has read the old messages
       chatKnows = null;
-      const done: Card = { kind: 'forget', rows: [], all: false, deleted: count };
+      const done: Card = { kind: 'forget', rows: [], deleted: count };
       await save(redact(current.current, what, t('ai.redacted')).map((m) => (m.id === id ? { id, role: m.role, content: '', card: done } : m)));
     },
     [save, t],

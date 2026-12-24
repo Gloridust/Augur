@@ -146,3 +146,47 @@ describe('deleting history', () => {
     expect(await w.db.events.count()).toBe(before);
   });
 });
+
+describe('what the card deletes', () => {
+  const row = (domain: string) => ({ key: domain, title: domain, domain, count: 2 });
+  const chosen = async (card: object, rows: object[]) => {
+    const w = await freshWorld();
+    let sent: Forget | undefined;
+    (w.c.runtime as any).sendMessage = (m: { what: Forget }, cb: (r: object) => void) => void ((sent = m.what), cb({ ok: true, kind: 'history.forget', data: {} })); // eslint-disable-line
+    (globalThis as any).localStorage ??= { removeItem: () => undefined }; // eslint-disable-line
+    const { forgetRows } = await import('../src/dashboard/assistant/actions');
+    await forgetRows(card as never, rows as never);
+    return sent;
+  };
+  const week = { start: 1000, end: 2000 };
+
+  it('one site in a period: never the whole period, even with every row ticked', async () => {
+    const rows = [row('figma.com')];
+    expect(await chosen({ kind: 'forget', rows, everything: false, ...week }, rows)).toEqual({ sites: ['figma.com'], ...week });
+  });
+
+  it('everything in a period: by time when all are ticked, else by site', async () => {
+    const rows = [row('a.com'), row('b.com')];
+    const card = { kind: 'forget', rows, everything: true, ...week };
+    expect(await chosen(card, rows)).toEqual(week);
+    expect(await chosen(card, [rows[1]])).toEqual({ sites: ['b.com'], ...week });
+  });
+
+  it('pages: every address in the row', async () => {
+    const rows = [{ ...row('x.com'), title: 'T', urls: ['https://x.com/1', 'https://x.com/1?s=20'] }];
+    expect(await chosen({ kind: 'forget', rows }, rows)).toEqual({ pages: [{ url: 'https://x.com/1', title: 'T' }, { url: 'https://x.com/1?s=20', title: 'T' }] });
+  });
+
+  it('the tool marks only "all" as everything', async () => {
+    const w = await freshWorld();
+    const now = Date.now();
+    withHistory(w, [{ url: 'https://figma.com/a', title: 'A', ts: now - HOUR }, { url: 'https://b.com/', title: 'B', ts: now - HOUR }]);
+    const { deleteHistoryTool } = await import('../src/dashboard/assistant/forget');
+    const ctx = { t: ((k: string) => k) as never, signal: new AbortController().signal, shown: [], progress: async () => undefined };
+    const args = { on_screen: 'no', period: 'last_n_hours', n: 5 };
+    const site = await deleteHistoryTool.execute({ ...args, what: 'about', query: 'figma' } as never, ctx);
+    expect(site.card).toMatchObject({ everything: false, rows: [{ domain: 'figma.com' }] });
+    const all = await deleteHistoryTool.execute({ ...args, what: 'all', query: '' } as never, ctx);
+    expect(all.card).toMatchObject({ everything: true, rows: [{}, {}] });
+  });
+});

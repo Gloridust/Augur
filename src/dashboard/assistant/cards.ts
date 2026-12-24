@@ -51,9 +51,9 @@ export type Card =
   | { kind: 'groups'; groups: Array<{ topic: Topic; tabs: TabRow[] }>; result?: { groupIds: number[]; tabIds: number[]; undone?: boolean } }
   | { kind: 'saveWorkspace'; name: string; count: number; saved?: boolean }
   | { kind: 'workspaces'; items: Array<{ id: number; name: string; count: number; domains: string[] }> }
-  // Sites: only what was visited between start and end, if given. `all`: the
-  // rows are everything there is.
-  | { kind: 'forget'; rows: ForgetRow[]; all: boolean; start?: number; end?: number; deleted?: number }
+  // Sites: only what was visited between start and end, if given. `everything`:
+  // the rows are all there is in that time, whatever the site.
+  | { kind: 'forget'; rows: ForgetRow[]; everything?: boolean; start?: number; end?: number; deleted?: number }
   | StatsCard
   | { kind: 'quiz'; topic: string; questions: QuizQuestion[] }
   | { kind: 'choices'; options: string[]; picked?: string }

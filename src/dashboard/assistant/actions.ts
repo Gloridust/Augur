@@ -35,14 +35,15 @@ export async function reopen(rows: TabRow[]): Promise<void> {
   for (const r of rows) await chrome.tabs.create({ url: r.url, active: false });
 }
 
-// For good, from Chrome and from Augur's own log. Everything a period had is
-// deleted by time, which also gets what the list leaves out (local files).
+// For good, from Chrome and from Augur's own log. Everything there was
+// is deleted by time, which also gets what the list leaves out: local files,
+// and what only Augur's log still has.
 export async function forgetRows(card: Extract<Card, { kind: 'forget' }>, rows: ForgetRow[]): Promise<Forget> {
   const { start, end } = card;
   const what: Forget = rows[0].urls
     ? { pages: rows.flatMap((r) => r.urls!.map((url) => ({ url, title: r.title }))) }
-    : card.all && rows.length === card.rows.length && start !== undefined
-      ? { start, end }
+    : card.everything && rows.length === card.rows.length
+      ? { start: start ?? 0, end: end ?? Date.now() }
       : { sites: rows.map((r) => r.domain), start, end };
   await forgetHistory(what);
   // Suggestions shown lately are remembered by address.

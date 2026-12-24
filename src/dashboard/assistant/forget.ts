@@ -57,10 +57,10 @@ what: about = it names a site or a topic; private = sensitive, embarrassing or a
     if (what === 'other') {
       return { content: 'Nothing was deleted. This assistant can delete browsing history only. Cookies, cache, downloads and saved passwords are cleared in Chrome itself: open chrome://settings/clearBrowserData.' };
     }
-    const shown = args.on_screen === 'yes' && ctx.shown.length > 0;
+    const shown = meansShown(args, ctx.shown.length);
     const history = await visited(shown ? null : range);
     if (shown) return found(samePages(ctx.shown, history), 'the pages just shown');
-    if (what === 'all') return found(bySite(history), `everything${when || ' in the history'}`, range);
+    if (what === 'all') return found(bySite(history), `everything${when || ' in the history'}`, range, '', true);
     if (what === 'private') return judged(history, when, ctx);
     if (!query) return { content: 'The user did not say which site or topic. Nothing was deleted. Ask which one.' };
     const sites = await sitesMeant(query, history, ctx.signal);
@@ -68,6 +68,9 @@ what: about = it names a site or a topic; private = sensitive, embarrassing or a
     return found(byPage(history.filter((p) => relevance(query, p) >= MIN_MATCH)), `pages about "${query}"${when}`);
   },
 };
+
+// "Today's", with pages on screen, is still all of today.
+export const meansShown = (args: Args, onScreen: number) => args.on_screen === 'yes' && onScreen > 0 && args.period === 'any' && args.what !== 'about';
 
 async function visited(range: Range | null): Promise<PageHit[]> {
   const items = await chrome.history.search({
@@ -122,7 +125,7 @@ function bySite(pages: PageHit[]): ForgetRow[] {
   return [...rows.values()].sort((a, b) => b.count - a.count);
 }
 
-function found(rows: ForgetRow[], what: string, range: Range | null = null, also = '') {
+function found(rows: ForgetRow[], what: string, range: Range | null = null, also = '', everything = false) {
   if (rows.length === 0) return { empty: true, content: `Looked for ${what} in the browsing history: there is nothing to delete.${also}` };
   const shown = rows.slice(0, MAX_ROWS);
   const sites = !rows[0].urls;
@@ -132,7 +135,7 @@ function found(rows: ForgetRow[], what: string, range: Range | null = null, also
       `Found ${what}: ${sites ? `${pages} ${pages === 1 ? 'page' : 'pages'} on ${rows.length} ${rows.length === 1 ? 'site' : 'sites'}` : `${rows.length} ${rows.length === 1 ? 'page' : 'pages'}`}, listed in the card.${shown.length < rows.length ? ` The card has room for the first ${MAX_ROWS}.` : ''}${also}`,
       'NOTHING has been deleted yet. Next: in the card, the user ticks what should go and clicks delete. It cannot be undone.',
     ].join('\n'),
-    card: { kind: 'forget' as const, rows: shown, all: shown.length === rows.length, ...(sites && range) },
+    card: { kind: 'forget' as const, rows: shown, everything: everything && shown.length === rows.length, ...(sites && range) },
   };
 }
 
@@ -176,7 +179,7 @@ async function judged(history: PageHit[], when: string, { signal, progress }: To
       const hits = (await pickPrivate(batch, signal)).map((j) => batch[j]);
       if (hits.length === 0) continue;
       picked.push(...hits);
-      await progress(() => ({ kind: 'forget', rows: [...picked], all: false }));
+      await progress(() => ({ kind: 'forget', rows: [...picked] }));
     } catch (err) {
       signal.throwIfAborted();
       // The model declines some texts altogether.
