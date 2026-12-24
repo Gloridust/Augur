@@ -238,17 +238,13 @@ export function TabWall() {
         const openIds = new Set(
           tabs.map((tb) => tb.id).filter((x): x is number => x !== undefined),
         );
-        // Uncertainty rejection: backend filters at >= 0.55 (the candidate
-        // threshold), but auto-select demands stricter confidence — only
-        // tabs at >= 0.60 calibrated probability go into the auto-checked
-        // batch. The 0.55–0.60 band stays visible elsewhere (InlineCleanupCard)
-        // but doesn't get prefilled here, where the cost of a false
-        // positive is higher (user might miss-close an important tab).
-        const AUTO_SELECT_THRESHOLD = 0.6;
+        // Stricter than the backend's 0.55, which is enough for the cleanup
+        // card: a mark in the list should be right more often than not.
+        const MARK_THRESHOLD = 0.6;
         const map = new Map<number, CleanupCandidate>();
         for (const c of candidates) {
-          if (c.score < AUTO_SELECT_THRESHOLD) continue;
-          // Never auto-select a tab the user explicitly kept this session.
+          if (c.score < MARK_THRESHOLD) continue;
+          // Not one the user explicitly kept this session.
           if (isCleanupSuppressed(c.tab.id, c.tab.url)) continue;
           if (c.tab.id !== undefined && openIds.has(c.tab.id)) {
             map.set(c.tab.id, c);

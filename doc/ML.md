@@ -116,7 +116,7 @@ calibA -= 0.01 * calibErr * z
 calibB -= 0.01 * calibErr
 ```
 
-This keeps `predict(x)` returning a real probability, not just a sigmoid score. The threshold constants (`SCORE_THRESHOLD = 0.55` for "show as candidate", `0.6` for auto-select) are tied to actual empirical positive rates because of this.
+This keeps `predict(x)` returning a real probability, not just a sigmoid score. The threshold constants (`SCORE_THRESHOLD = 0.55` for "show as candidate", `0.6` for a mark in the tab list) are tied to actual empirical positive rates because of this.
 
 ### Cold-start bias
 
@@ -158,23 +158,21 @@ Initialization uses the Marsaglia-Tsang gamma sampler for the random vectors. Af
 
 ## 6. Smart-cleanup feedback loop
 
-This is where the auto-select / coral-glow UX in [`TabWall.tsx`](../src/dashboard/components/TabWall.tsx) closes the loop with the model.
+This is where the suggestion marks in [`TabWall.tsx`](../src/dashboard/components/TabWall.tsx) close the loop with the model.
 
 ### The loop
 
-1. Dashboard mount (or visibility change) → `runSmartCleanup(false)` fires silently.
+1. Dashboard mount (or visibility change) → `runSmartCleanup()` fires silently.
 2. SW returns all candidates with calibrated probability ≥ 0.55 (the `SCORE_THRESHOLD` in `cleanup.ts`).
-3. Dashboard filters again to ≥ 0.60 (`AUTO_SELECT_THRESHOLD` in `TabWall.tsx`) — uncertainty rejection. Predictions in [0.55, 0.60) still surface in the InlineCleanupCard but don't get auto-checked.
-4. Auto-checked tabs get a static coral box-shadow glow (it used to breathe on an infinite animation, which repainted every flagged row every frame).
-5. User can uncheck false positives. The glow stays on — it marks "AI proposed", not "currently selected".
-6. User clicks Close (or Clear).
-7. `flushSmartCleanupFeedback()` walks the `aiSelected` map:
-   - Still selected → `'accepted'` (label 1, weight 1.0)
-   - Unchecked → `'dismissed-after-suggestion'` (label 0, **weight 2.0**)
+3. The tab list marks those at ≥ 0.60 (`MARK_THRESHOLD` in `TabWall.tsx`). Nothing is ticked.
+4. The user ticks tabs, or takes all marked ones with "Select N suggested", and clicks Close.
+5. `flushSmartCleanupFeedback()` logs marked tabs that were ticked and closed as `'accepted'` (label 1, weight 1.0). Marked tabs left alone log nothing: not acting on a mark is not a rejection. "Keep" in the cleanup card or Declutter is (`'dismissed'`).
 
-### Why 2× weight on corrections
+Until December 2026 step 3 ticked the tabs. In the owner's log that was shown 260 times for one commit, and 105 of 173 suggested sites were used again first.
 
-A user un-checking an AI-flagged tab is the highest-information event we ever see. The model was confident enough to put the tab in the auto-select batch (≥ 0.60 calibrated), and the user explicitly disagreed. That's a much stronger gradient signal than a vague dismiss-from-nowhere.
+### Older rows: corrections at 2× weight
+
+`'dismissed-after-suggestion'` was logged when a user unticked a pre-ticked tab. It is no longer produced, but rows in existing logs still train at this weight.
 
 The weighting lives in [`trainCleanupFeedback`](../src/ml/cleanup.ts):
 

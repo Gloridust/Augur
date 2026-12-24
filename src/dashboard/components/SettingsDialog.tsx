@@ -66,7 +66,7 @@ function Stat({ label, value }: { label: string; value: string | number }) {
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
         {label}
       </Typography>
-      <Typography variant="h6" sx={{ fontWeight: 500, lineHeight: 1.2 }}>
+      <Typography variant="h6" component="h3" sx={{ lineHeight: 1.2 }}>
         {value}
       </Typography>
     </Box>
@@ -316,10 +316,9 @@ export function SettingsDialog({ open, onClose }: Props) {
       onClose={onClose}
       maxWidth="sm"
       fullWidth
-      slotProps={{ paper: { sx: { borderRadius: 4 } } }}
     >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', pb: 0 }}>
-        <Typography variant="h6" sx={{ flex: 1 }}>
+        <Typography component="span" variant="h6" sx={{ flex: 1 }}>
           {t('actions.settings')}
         </Typography>
         <IconButton onClick={onClose} size="small">
@@ -484,7 +483,7 @@ export function SettingsDialog({ open, onClose }: Props) {
                   gridTemplateColumns: 'repeat(2, 1fr)',
                   gap: 2,
                   p: 2,
-                  borderRadius: 3,
+                  borderRadius: '10px',
                   backgroundColor: 'var(--mui-palette-action-hover)',
                 }}
               >

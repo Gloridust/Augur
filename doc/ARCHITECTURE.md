@@ -179,7 +179,7 @@ src/
     │   ├── AppHeader · NavSearchBar · AiAssistant · MagicBall · AugurMark
     │   ├── Greeting · TodayRecap · PinsRow · Suggestions · OracleHint
     │   ├── TabWall · InlineCleanupCard · StashSection · WorkspacesSection
-    │   ├── Insights · LearningEmptyState · SettingsDialog
+    │   ├── Insights · SettingsDialog
     │   ├── ModelDebugPanel · SetAsHomepageGuide · Onboarding · Toaster
     ├── hooks/
     │   ├── useTabs · usePins · useSmartPinSort · useUserName

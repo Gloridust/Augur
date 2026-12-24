@@ -1,6 +1,6 @@
 // Session-scoped "keep" suppression shared by the two cleanup surfaces:
 //   1. InlineCleanupCard (the amber 清理建议 card, ✕ = keep)
-//   2. TabWall smart-cleanup batch (coral-glow auto-selection + 关闭所选)
+//   2. TabWall smart-cleanup batch (marked suggestions + 关闭所选)
 //
 // Why this exists: both surfaces independently list the SAME stale tabs
 // (one from fetchCleanupRecommendations, the other from

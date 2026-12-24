@@ -90,7 +90,7 @@ export function Onboarding() {
       onClose={close}
       maxWidth="sm"
       fullWidth
-      slotProps={{ paper: { sx: { borderRadius: 4, p: 1 } } }}
+      slotProps={{ paper: { sx: { p: 1 } } }}
     >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <Box

@@ -88,7 +88,7 @@ Action semantics (and weights in [`trainCleanupFeedback`](../src/ml/cleanup.ts))
 | `'snoozed'` | 0 | 0.5 | ignore (β += 0.5) |
 | `'dismissed-after-suggestion'` | 0 | **2.0** | dismiss |
 
-Wrapper: `reportCleanupFeedback()`. Used by `InlineCleanupCard` (accept/dismiss/snooze) and `TabWall.flushSmartCleanupFeedback` (accepted vs dismissed-after-suggestion based on whether the user kept the AI's auto-check).
+Wrapper: `reportCleanupFeedback()`. Used by `InlineCleanupCard` (accept/dismiss/snooze) and `TabWall.flushSmartCleanupFeedback` (accepted, for suggested tabs the user ticked and closed).
 
 ### `feedback.open`
 

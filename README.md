@@ -203,7 +203,7 @@ weight = 0.5  (snoozed)
 
 The Beta-Bernoulli bandit per `(domain, reason)` arm makes "you keep ignoring this kind of suggestion → stop suggesting it" emerge from data, no hand-coded rules. · 按 `(domain, reason)` 维护 Beta 后验，「你一直忽略这种建议 → 不再推荐」自然从数据里浮现，零规则。
 
-Smart-cleanup auto-select uses an **uncertainty-rejection threshold** of 0.60 calibrated probability (vs. 0.55 for "show as candidate") — predictions in the [0.55, 0.60) band are still surfaced in the cleanup card but never auto-checked, since the cost of a false positive is higher when the user might one-click close them. · 一键清理的自动勾选用 0.60 的不确定区拒绝阈值（候选列表是 0.55），落在 [0.55, 0.60) 的预测仍会显示但不会被自动选中——一键场景下误关代价更高。
+Tabs scoring **0.60** or more (calibrated) are marked in the tab list as probably done with; the cleanup card starts at 0.55. Nothing is ticked for you: closing always takes a click. · 校准概率 ≥ 0.60 的标签会在列表里标记为「可能用不上了」，清理建议的门槛是 0.55。不会替你勾选，关闭永远由你点击。
 
 ---
 
@@ -213,12 +213,12 @@ Smart-cleanup auto-select uses an **uncertainty-rejection threshold** of 0.60 ca
 |---|---|
 | Build | Vite + `@crxjs/vite-plugin` (Manifest V3) |
 | Language | TypeScript (strict, no `any`) |
-| UI | React 18 + MUI v6 with a custom paper theme |
-| Display font | Italiana (wordmark) + system serif (Iowan / Charter / Cambria) |
+| UI | React 18 + MUI v6 with a custom theme |
+| Display font | Italiana (wordmark only); everything else is the system sans |
 | Persistence | Dexie (IndexedDB) — 7 tables, 4 schema versions |
 | RPC | `chrome.runtime.sendMessage` with a typed `RpcRequest` discriminated union |
 | ML | Hand-rolled online LR · Welford z-score · Beta-Bernoulli Thompson sampling · Skip-gram (32d) · Platt scaling — **no TF.js, no ONNX, no chart library** |
-| Built-in AI | Chrome's Prompt API (`window.LanguageModel`, Chrome 138+) — Gemini Nano on-device, no key, no host permissions, no network |
+| Built-in AI | Chrome's Prompt API (`window.LanguageModel`, Chrome 138+) — Gemini Nano on-device, no key, no host permissions |
 | Icons | Resvg (`@resvg/resvg-js`) renders 16 / 32 / 48 / 128 PNGs from one SVG source at build time |
 
 Total bundle: **~600 KB raw / ~180 KB gzipped**, zip ~280 KB. · 总打包：原始 ~600KB / gzip ~180KB，zip ~280KB。
@@ -227,9 +227,9 @@ Total bundle: **~600 KB raw / ~180 KB gzipped**, zip ~280 KB. · 总打包：原
 
 ## Privacy · 隐私
 
-Augur is local-first with one shadow on its conscience: it currently fetches favicons from `https://www.google.com/s2/favicons?…` for sites you've already visited. That's the **only** outbound traffic from Augur's own code. Disable it by removing the fallback in `TabWall.tsx` / `Suggestions.tsx`. · Augur 本地优先，自身代码唯一的对外网络请求是 `https://www.google.com/s2/favicons?…` 抓取你已经访问过的站点的 favicon。禁掉只需删 `TabWall.tsx` / `Suggestions.tsx` 里的 fallback。
+Augur is local-first. Its own code makes three kinds of request: site icons from `https://www.google.com/s2/favicons` for items that have none, Google search suggestions while you type in the search box, and a Wikipedia lookup only when you click for one in Augur AI. Details and how to turn icons off: [PRIVACY.md](doc/PRIVACY.md). · Augur 本地优先，自身代码只发三种请求：给没有图标的条目向 Google 拉取站点图标、你在搜索框输入时获取 Google 搜索建议、以及你在 Augur AI 里点击后才进行的维基百科查询。细节和关闭方法见 [PRIVACY.md](doc/PRIVACY.md)。
 
-> Augur AI talks to Chrome's built-in Gemini Nano via the on-device Prompt API — prompts and responses never leave the browser. The model itself is downloaded once by Chrome (not by Augur) the first time you use the assistant, and lives in Chrome's own storage afterwards. · Augur AI 通过浏览器的本地 Prompt API 调用内置 Gemini Nano，对话内容不离开浏览器。模型本体由 Chrome（非 Augur）在你首次使用时下载一次，之后存在 Chrome 自己的存储里。
+> Augur AI talks to Chrome's built-in Gemini Nano via the on-device Prompt API — prompts and responses stay in the browser unless you click a lookup. The model itself is downloaded once by Chrome (not by Augur) the first time you use the assistant, and lives in Chrome's own storage afterwards. · Augur AI 通过浏览器的本地 Prompt API 调用内置 Gemini Nano，除非你点击联网查询，对话内容不离开浏览器。模型本体由 Chrome（非 Augur）在你首次使用时下载一次，之后存在 Chrome 自己的存储里。
 
 - **No telemetry, no analytics, no error reporting.** · 无埋点、无遥测、无错误上报。
 - **No cloud sync.** Events, model weights, bandit posteriors, embeddings, stash, workspaces, and pins all live in IndexedDB (`augur` database). Dexie schema is **purely additive** — extension updates never drop or migrate destructive data. · 无云同步，全部在 `augur` IndexedDB 数据库里。Dexie schema **纯追加式**——扩展更新永远不会破坏性迁移数据。
@@ -292,7 +292,7 @@ src/
     │   ├── AppHeader · NavSearchBar · AiAssistant · MagicBall · AugurMark
     │   ├── Greeting · TodayRecap · PinsRow · Suggestions · OracleHint
     │   ├── TabWall · InlineCleanupCard · StashSection · WorkspacesSection
-    │   ├── Insights · LearningEmptyState · SettingsDialog
+    │   ├── Insights · SettingsDialog
     │   ├── ModelDebugPanel · SetAsHomepageGuide · Onboarding · Toaster
     ├── hooks/
     │   ├── useTabs · usePins · useSmartPinSort
@@ -394,7 +394,7 @@ npm run release          # → augur-v<version>-cws.zip with pre-flight checks
 - Onboarding · settings (incl. debug panel) · 引导 · 设置 · 调试面板
 - Tab stash · workspaces · today recap · cleanup inline card · 暂存 · 工作区 · 今日 · 内联清理
 - Web search bar with engine memory · 引擎记忆搜索栏
-- Paper theme · custom mark · Italiana wordmark · 3D MagicBall · 纸面主题 · 定制 mark · 3D 球
+- Sky-and-ground theme · custom mark · Italiana wordmark · 3D MagicBall · 天空与地面主题 · 定制 mark · 3D 球
 - Full keyboard nav · ⌘K palette deprecated in favor of inline filters · 全键盘导航
 - Oracle Hint dynamic-island capsule for high-confidence next-tab predictions · 灵动岛风预测胶囊
 - Augur AI: Chrome built-in Gemini Nano chat in the nav, cross-tab synced via `chrome.storage.session`, 30-min idle clear · 顶栏内置 Gemini Nano 对话，跨标签同步 + 30 分钟自动清空

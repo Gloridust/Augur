@@ -26,8 +26,8 @@ export type RpcRequest =
       domain: string;
       reason: string;
       features: CleanupFeatures;
-      // 'dismissed-after-suggestion' is sent when the user unchecks a tab
-      // that the smart-cleanup batch had auto-selected — trained at 2x
+      // 'dismissed-after-suggestion' was sent when the user unticked a tab
+      // the batch had pre-ticked (no longer produced) — trained at 2x
       // weight in cleanup.trainCleanupFeedback.
       action:
         | 'accepted'

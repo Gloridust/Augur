@@ -102,7 +102,7 @@ Full reasoning in [ML.md](./ML.md#feature-names-are-append-only).
 ## 8. Style notes
 
 - **Paper aesthetic** — see [DESIGN.md](./DESIGN.md). Don't introduce shadows, gradients, or backdrop-filters that don't already exist.
-- **Italiana wordmark only in the nav.** Body text stays system-serif.
+- **Italiana wordmark only in the nav.** Everything else is the system sans.
 - **Animation easings**: bouncy (`cubic-bezier(0.34, 1.56, 0.64, 1)`) only on Augur's distinctive surfaces (OracleHint, slot picks). Everything else uses Material's standard motion.
 - **Density**: dense mode shrinks padding and font sizes by ~20%. Use it on the above-the-fold pane.
 

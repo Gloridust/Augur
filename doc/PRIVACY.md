@@ -6,7 +6,7 @@ What Augur observes, where it stores it, and what (if anything) leaves the brows
 
 ## 1. The promise
 
-> **Local-first.** Every event, every feature vector, every model weight, every bandit posterior, every embedding, every logged error lives on the user's device. No telemetry, no analytics, no error reporting, no cloud sync, no remote calls — except for one footnote (favicons, see §3).
+> **Local-first.** Every event, every feature vector, every model weight, every bandit posterior, every embedding, every logged error lives on the user's device. No telemetry, no analytics, no error reporting, no cloud sync. Augur itself makes three kinds of request: site icons, search suggestions while you type, and a Wikipedia lookup when you click for one (see §3).
 
 This is not just a marketing claim — it's a constraint that shaped every architectural decision:
 
@@ -45,9 +45,9 @@ So Augur sees: every regular http(s) tab you open. It doesn't see: settings page
 
 **Without a click from you, two request types leave the browser:** favicon URLs, and what you type in the search box, which goes to Google's suggestion service (`suggestqueries.google.com`) for completions. **Only when you click "Summarize from Wikipedia"** in Augur AI does a third: see below.
 
-When a tab in the wall (or a suggestion / pin) doesn't expose `tab.favIconUrl`, Augur falls back to `https://www.google.com/s2/favicons?sz=64&domain=<hostname>` to render an icon. The browser issues a GET to Google's favicon service with just the hostname.
+When a suggestion, pin, search result, workspace, or stashed or stale tab comes without its own icon, Augur falls back to `https://www.google.com/s2/favicons?sz=64&domain=<hostname>` to render an icon. The browser issues a GET to Google's favicon service with just the hostname.
 
-To kill the favicon requests: remove the fallback in [`TabWall.tsx`](../src/dashboard/components/TabWall.tsx) and [`Suggestions.tsx`](../src/dashboard/components/Suggestions.tsx). The dashboard then renders generic `LanguageIcon` placeholders for tabs without a native favicon.
+The open-tab list and Augur AI's cards never do this: they show the tab's own icon or a generic one. To stop it everywhere, make `faviconFor()` in [`ui.tsx`](../src/dashboard/components/ui.tsx) return only its second argument, and do the same for the `favicon` helpers in [`NavSearchBar.tsx`](../src/dashboard/components/NavSearchBar.tsx) and [`OracleHint.tsx`](../src/dashboard/components/OracleHint.tsx).
 
 ### A second exception: Chrome's built-in Gemini Nano
 
@@ -101,12 +101,12 @@ Also set: a stable `key` field (RSA-2048 public key) in the manifest. It pins th
 
 Augur AI is built on Chrome's built-in Gemini Nano (Prompt API), not on Augur's own infrastructure. Privacy properties:
 
-- **Model runs on-device.** Prompts never leave Chrome.
-- **Model is downloaded by Chrome, not Augur.** First use triggers a ~4 GB download from Google's servers (the same way Chrome's Translation API downloads language packs). After that, fully offline.
+- **Model runs on-device.** Prompts and answers stay in Chrome. The exception is a lookup you click for: *Search* and *Summarize from Wikipedia* send the words shown on the card (§3).
+- **Model is downloaded by Chrome, not Augur.** First use triggers a ~4 GB download from Google's servers (the same way Chrome's Translation API downloads language packs). After that the model needs no network.
 - **Chat history is local.** Stored in `chrome.storage.session` (browser-session lifetime). Auto-cleared after 30 minutes of inactivity, or via the manual refresh button in the panel header.
 - **Cross-tab sync is local.** Multiple dashboard tabs share the conversation via `chrome.storage.session.onChanged`, no network involved.
 
-The assistant cannot send your prompts to any remote service — there's no API key, no network call, no host permission. If you'd rather not have it: simply don't click the wand button.
+There is no API key and no cloud model behind the assistant. If you'd rather not have it, turn it off in Settings → AI.
 
 ## 7. Browser history bootstrap
 

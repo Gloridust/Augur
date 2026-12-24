@@ -136,3 +136,11 @@ html[data-mui-color-scheme='dark'] ::-webkit-scrollbar-thumb {
 html[data-mui-color-scheme='dark'] ::-webkit-scrollbar-thumb:hover {
   background: rgba(226, 236, 246, 0.28);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

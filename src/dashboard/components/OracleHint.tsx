@@ -21,7 +21,7 @@ import { isOracleHintEnabled } from '../hooks/useOracleHintPref';
 
 // Calibrated probability the top candidate must hit before the capsule
 // shows. 0.45 hits "model genuinely thinks this is more likely than not"
-// without firing for noise. Smart-cleanup auto-select stays at 0.60 —
+// without firing for noise. The tab list's cleanup marks stay at 0.60 —
 // closing tabs is more destructive than opening them.
 const CONFIDENCE_THRESHOLD = 0.45;
 // Margin gate (Phase 4.2): the top candidate must also beat the runner-up
