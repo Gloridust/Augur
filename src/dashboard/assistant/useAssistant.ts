@@ -74,23 +74,21 @@ const lastShown = (messages: ChatMessage[]): PageHit[] => {
   return card?.kind === 'pages' ? card.items : [];
 };
 
-// The conversation is a copy too. Answers that named something now deleted
-// go, along with the tool results they were written from.
+// The conversation is a copy too: answers, cards and tool results. Whatever
+// names something now deleted goes, wherever in the message it is. The
+// user's own words stay.
+const FROM_HISTORY = ['find_page', 'browsing_stats', 'delete_history'];
 export function redact(messages: ChatMessage[], what: Forget, placeholder: string): ChatMessage[] {
-  const urls = new Set(what.pages?.map((p) => p.url));
-  const keys = new Set(what.pages?.map((p) => pageKey(p.url, p.title)).filter(Boolean));
-  const { sites, start = 0, end = Infinity } = what;
-  const hit = (p: { url?: string; domain: string; title: string; ts?: number }) =>
-    what.pages
-      ? urls.has(p.url ?? '') || keys.has(pageKey(p.domain, p.title))
-      : (!sites || sites.includes(p.domain)) && (p.ts === undefined || (p.ts >= start && p.ts < end));
-  const names = (card: Card | undefined): boolean => {
-    if (card?.kind === 'pages') return card.items.some(hit);
-    if (card?.kind === 'forget') return card.rows.some((r) => hit(r) || !!r.urls?.some((url) => urls.has(url)));
-    if (card?.kind === 'stats') return card.start < end && card.end > start && !what.pages && (!sites || card.rows.some((r) => sites.includes(r.label)));
-    return false;
+  const names = what.pages
+    ? what.pages.flatMap(({ url, title }) => [url, pageKey(url, title).split('|').slice(1).join('|')]).filter((x) => x.length > 2)
+    : what.sites;
+  const copies = (m: ChatMessage) => {
+    // A whole period: no telling which of its pages an answer drew on.
+    if (!names) return !!m.steps?.some((s) => FROM_HISTORY.includes(s.tool));
+    const text = JSON.stringify([m.content, m.card, m.steps]);
+    return names.some((name) => text.includes(JSON.stringify(name).slice(1, -1)));
   };
-  return messages.map((m) => (names(m.card) ? { id: m.id, role: m.role, content: placeholder } : m));
+  return messages.map((m) => (m.role === 'assistant' && copies(m) ? { id: m.id, role: m.role, content: placeholder } : m));
 }
 
 export function useAssistant() {

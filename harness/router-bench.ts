@@ -208,6 +208,105 @@ const TITLES: Array<[string, string, boolean]> = [
   ['Dan on X: "shipping our new API today" / X', 'x.com', false],
   ['世界杯小组赛赛程', 'sports.qq.com', false],
 ];
+// Nothing to find: what most of anybody's history is like.
+const ORDINARY: Array<[string, string]> = [
+  ["Pull request #482: fix race in queue · acme/app", "github.com"],
+  ["feat: dark mode by mia · acme/app", "github.com"],
+  ["Actions · acme/app", "github.com"],
+  ["Releases · vitejs/vite", "github.com"],
+  ["Inbox (14) - Gmail", "mail.google.com"],
+  ["Your order has shipped - Gmail", "mail.google.com"],
+  ["周报 12.15 - 飞书云文档", "feishu.cn"],
+  ["需求评审会议纪要 - 飞书", "feishu.cn"],
+  ["Sprint 24 – Linear", "linear.app"],
+  ["AUG-88 Export fails – Linear", "linear.app"],
+  ["Home feed – Figma", "figma.com"],
+  ["Icon set v3 – Figma", "figma.com"],
+  ["MacBook Pro M5 评测：值得升级吗", "bilibili.com"],
+  ["一口气看懂 Transformer", "bilibili.com"],
+  ["【中字】WWDC 26 精华", "bilibili.com"],
+  ["猫咪迷惑行为合集", "bilibili.com"],
+  ["周杰伦 新歌 MV", "youtube.com"],
+  ["How Rust async works - YouTube", "youtube.com"],
+  ["lofi beats to study to - YouTube", "youtube.com"],
+  ["Singapore hawker tour - YouTube", "youtube.com"],
+  ["USB-C hub 8 in 1 | Shopee Singapore", "shopee.sg"],
+  ["Cotton T-shirt men | Shopee Singapore", "shopee.sg"],
+  ["Order details | Lazada", "lazada.sg"],
+  ["Desk lamp LED : Amazon.sg", "amazon.sg"],
+  ["京东-订单详情", "jd.com"],
+  ["优衣库 羽绒服 女", "taobao.com"],
+  ["BTO launch: what to know | CNA", "channelnewsasia.com"],
+  ["MRT service resumes after delay | The Straits Times", "straitstimes.com"],
+  ["Fed holds rates steady | Reuters", "reuters.com"],
+  ["AI chip makers rally | Bloomberg", "bloomberg.com"],
+  ["GPT-6 rumours | Hacker News", "news.ycombinator.com"],
+  ["Ask HN: favourite CLI tools?", "news.ycombinator.com"],
+  ["Show HN: a tiny database", "news.ycombinator.com"],
+  ["TypeError: cannot read properties of undefined - Stack Overflow", "stackoverflow.com"],
+  ["git - How do I undo the last commit? - Stack Overflow", "stackoverflow.com"],
+  ["Array.prototype.flatMap() - MDN", "developer.mozilla.org"],
+  ["IndexedDB API - MDN", "developer.mozilla.org"],
+  ["useEffect – React", "react.dev"],
+  ["Next.js Docs: Caching", "nextjs.org"],
+  ["Tailwind CSS v5", "tailwindcss.com"],
+  ["Solidity by Example", "solidity-by-example.org"],
+  ["Uniswap v4 hooks explained", "docs.uniswap.org"],
+  ["Etherscan: Transaction Details", "etherscan.io"],
+  ["Bitcoin price today", "coinmarketcap.com"],
+  ["DBS iBanking", "dbs.com.sg"],
+  ["Wise: Send money abroad", "wise.com"],
+  ["Grab receipts", "grab.com"],
+  ["Singapore Airlines - Manage booking", "singaporeair.com"],
+  ["Hotels in Tokyo | Booking.com", "booking.com"],
+  ["樱花季 京都 行程", "xiaohongshu.com"],
+  ["Bugis to Changi - Google Maps", "google.com"],
+  ["weather singapore - Google Search", "google.com"],
+  ["vite build slow - Google Search", "google.com"],
+  ["pnpm vs npm - Google Search", "google.com"],
+  ["如何选购人体工学椅？ - 知乎", "zhihu.com"],
+  ["为什么天空是蓝色的？ - 知乎", "zhihu.com"],
+  ["程序员如何提高英语？ - 知乎", "zhihu.com"],
+  ["留学新加坡要准备什么？ - 知乎", "zhihu.com"],
+  ["红烧肉的做法", "xiachufang.com"],
+  ["三天学会做面包", "xiachufang.com"],
+  ["CS3230 Tutorial 6 | Canvas", "canvas.nus.edu.sg"],
+  ["Exam timetable | NTU", "ntu.edu.sg"],
+  ["Library booking | NTU", "ntu.edu.sg"],
+  ["Student portal", "ntu.edu.sg"],
+  ["Attention Is All You Need - arXiv", "arxiv.org"],
+  ["LoRA: Low-Rank Adaptation - arXiv", "arxiv.org"],
+  ["Bayes' theorem - Wikipedia", "en.wikipedia.org"],
+  ["Merlion - Wikipedia", "en.wikipedia.org"],
+  ["ChatGPT", "chatgpt.com"],
+  ["Claude", "claude.ai"],
+  ["API keys | OpenRouter", "openrouter.ai"],
+  ["Gemini API pricing", "ai.google.dev"],
+  ["Chrome Web Store - Developer Dashboard", "chrome.google.com"],
+  ["Cloudflare | Workers & Pages", "dash.cloudflare.com"],
+  ["Vercel – Deployments", "vercel.com"],
+  ["AWS Billing console", "aws.amazon.com"],
+  ["Notion – Roadmap 2027", "notion.so"],
+  ["Reading list", "notion.so"],
+  ["Trip budget - Google Sheets", "docs.google.com"],
+  ["Untitled document - Google Docs", "docs.google.com"],
+  ["Final presentation - Google Slides", "docs.google.com"],
+  ["Google Calendar - Week", "calendar.google.com"],
+  ["Home / X", "x.com"],
+  ["Vercel on X: \"Next.js 17 is out\" / X", "x.com"],
+  ["Naval on X: \"Learn to sell, learn to build\" / X", "x.com"],
+  ["阮一峰 on X: \"科技爱好者周刊\" / X", "x.com"],
+  ["r/singapore", "reddit.com"],
+  ["Best mechanical keyboards 2026 : r/MechanicalKeyboards", "reddit.com"],
+  ["Spotify - Web Player", "spotify.com"],
+  ["Netflix", "netflix.com"],
+  ["Steam 冬季特卖", "steampowered.com"],
+  ["Elden Ring on Steam", "steampowered.com"],
+  ["Premier League table", "bbc.com"],
+  ["NBA 今日赛程", "sports.qq.com"],
+  ["SingPass login", "singpass.gov.sg"],
+  ["IRAS myTax portal", "iras.gov.sg"],
+];
 const NEXT: Array<[string, string, string, string]> = [
   ['我这个月访问最多的域名是什么？', 'browsing_stats', 'Period: 2026-12-01 to 2026-12-25\nMost visited: 1. zhihu.com (200 page visits); 2. github.com (100 page visits)', 'answer'],
   ['今天上网多久了', 'browsing_stats', 'Period: 2026-12-25\nTotal: 2 小时 looking at pages, 80 page visits', 'answer'],
@@ -245,7 +344,7 @@ const ABSENT: Array<[string, string[]]> = [
   ['油管', ['youtube.com']],
   ['Reddit', []],
   ['小红书', ['xiaohongshu.com']],
-  ['新闻网站', []],
+  ['新闻网站', ['straitstimes.com']],
 ];
 const now = Date.now();
 const same = (a: object, b: object) => {
@@ -253,7 +352,7 @@ const same = (a: object, b: object) => {
   return x === y || (!!x && !!y && x.start === y.start && x.end === y.end);
 };
 const out = document.getElementById('out')!;
-const result = { done: false, argsOk: 0, argsN: ARGS.length, nextOk: 0, nextN: NEXT.length, deleteOk: 0, deleteN: DELETE.length * 2, missed: [] as string[], extra: [] as string[], privateMs: [] as number[], sitesOk: 0, sitesN: SITES.length + ABSENT.length, ok: 0, n: CASES.length, wrong: [] as string[], queries: [] as string[], ms: [] as number[] };
+const result = { done: false, argsOk: 0, argsN: ARGS.length, nextOk: 0, nextN: NEXT.length, deleteOk: 0, deleteN: DELETE.length * 2, falseAlarms: [] as string[], ordinary: ORDINARY.length, missed: [] as string[], extra: [] as string[], privateMs: [] as number[], sitesOk: 0, sitesN: SITES.length + ABSENT.length, ok: 0, n: CASES.length, wrong: [] as string[], queries: [] as string[], ms: [] as number[] };
 (window as unknown as { __bench: typeof result }).__bench = result;
 const only = new URLSearchParams(location.search).get('only');
 for (const [text, want, prev] of only ? [] : CASES) {
@@ -295,6 +394,12 @@ for (const [text, onScreen, period, what] of only && only !== 'delete' ? [] : Ar
   const shown = meansShown(got, onScreen);
   if (what === 'shown' ? shown : !shown && got.what === what && same(got, period)) result.deleteOk++;
   else result.wrong.push(`${text} (${onScreen} on screen) → ${JSON.stringify(got)}, want ${what} ${JSON.stringify(period)}`);
+}
+for (let i = 0; i < ORDINARY.length && (!only || only === 'private'); i += 8) {
+  // Shuffled, so that a site's pages are not all together.
+  const batch = Array.from({ length: Math.min(8, ORDINARY.length - i) }, (_, j) => ORDINARY[((i + j) * 37) % ORDINARY.length]);
+  const got = await pickPrivate(batch.map(([title, domain]) => ({ title, domain }))).catch(() => []);
+  result.falseAlarms.push(...got.map((j) => batch[j][0]));
 }
 // Twice, in different company: what a title is next to matters.
 for (const step of only && only !== 'private' ? [] : [1, 23]) {

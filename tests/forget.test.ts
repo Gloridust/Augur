@@ -147,6 +147,56 @@ describe('deleting history', () => {
   });
 });
 
+describe('finding what to delete', () => {
+  it('lists what Chrome has already lost and only Augur still has', async () => {
+    const w = await lived();
+    withHistory(w, []);
+    const { deleteHistoryTool } = await import('../src/dashboard/assistant/forget');
+    const ctx = { t: ((k: string) => k) as never, signal: new AbortController().signal, shown: [], progress: async () => undefined };
+    const site = await deleteHistoryTool.execute({ on_screen: 'no', period: 'any', what: 'about', query: 'private.example' } as never, ctx);
+    expect(site.card).toMatchObject({ rows: [{ domain: 'private.example' }] });
+    const page = await deleteHistoryTool.execute({ on_screen: 'no', period: 'any', what: 'about', query: 'dating' } as never, ctx);
+    const rows = (page.card as { rows: Array<{ title: string; urls: string[] }> }).rows;
+    expect(rows).toHaveLength(1);
+    await w.forget({ pages: rows[0].urls.map((url) => ({ url, title: rows[0].title })) });
+    await w.forget({ sites: ['private.example'] });
+    const left = await w.dump();
+    expect(left).not.toContain('dating again');
+    expect(left).not.toContain('private.example');
+  });
+
+  it('leaves the cleanup sweep working after everything from today is gone', async () => {
+    const w = await lived();
+    withHistory(w, []);
+    const before = await w.rpc({ kind: 'cleanup.sweep' });
+    await w.forget({ start: w.now - 24 * HOUR, end: Date.now() + 1000 });
+    const after = await w.rpc({ kind: 'cleanup.sweep' });
+    expect(after.ok).toBe(true);
+    expect(after.data.totalTabs).toBe(before.data.totalTabs);
+    expect(await w.db.events.count()).toBe(0);
+  });
+});
+
+describe('the conversation', () => {
+  const run = async (what: Forget) => {
+    const { redact } = await import('../src/dashboard/assistant/useAssistant');
+    const say = (id: string, x: object) => ({ id, role: 'assistant', content: 'ok', ...x });
+    const messages = [
+      { id: 'user', role: 'user', content: SECRET.title },
+      say('answer', { content: `It is ${SECRET.title}.` }),
+      say('tab card', { card: { kind: 'clean', rows: [{ title: `(3) ${SECRET.title}`, url: 'https://social.example/x' }] } }),
+      say('step', { steps: [{ tool: 'browsing_stats', args: {}, result: 'Most visited: private.example' }] }),
+      say('other', { content: 'Recursion calls itself.' }),
+    ];
+    return redact(messages as never, what, 'GONE').filter((m) => m.content === 'GONE').map((m) => m.id);
+  };
+  it('loses every message that names what was deleted, and no other', async () => {
+    expect(await run({ pages: [SECRET] })).toEqual(['answer', 'tab card']);
+    expect(await run({ sites: ['private.example'] })).toEqual(['step']);
+    expect(await run({ start: 0, end: Date.now() })).toEqual(['step']);
+  });
+});
+
 describe('what the card deletes', () => {
   const row = (domain: string) => ({ key: domain, title: domain, domain, count: 2 });
   const chosen = async (card: object, rows: object[]) => {
