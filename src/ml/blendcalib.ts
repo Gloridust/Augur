@@ -1,5 +1,6 @@
 import { db } from '../shared/db';
 import { sigmoid } from './math';
+import { RECOMMEND_MODEL_VERSION } from './persistence';
 
 // Final-score calibration (Phase 4.2). The blended LR+RF score is roughly a
 // probability (the LR is Platt-calibrated, the forest outputs leaf rates),
@@ -11,10 +12,14 @@ import { sigmoid } from './math';
 // is needed.
 //
 // OracleHint then thresholds on a genuinely calibrated probability. The
-// transform is monotonic, so ranking is untouched — only the absolute number
-// the threshold compares against is corrected.
+// transform must be INCREASING so ranking is untouched — only the absolute
+// number the threshold compares against is corrected. A fit whose slope isn't
+// positive says "higher score, less likely", which is noise at this sample
+// size; applying it reverses every recommendation (v1 did exactly that from
+// its 30th impression on, and could not recover: a reversed ranking never
+// clears the OracleHint threshold, so no new impressions arrive to refit on).
 
-const KV_KEY = 'blendCalib:v1';
+const KV_KEY = 'blendCalib:v2'; // v2: slope must be positive, current-model impressions only
 const OPEN_WINDOW_MS = 5 * 60 * 1000;
 const MIN_SAMPLES = 30;
 
@@ -35,8 +40,12 @@ export async function loadBlendCalib(): Promise<BlendCalibState> {
   if (cache) return cache;
   const row = await db.kv.get(KV_KEY);
   const raw = row?.value as BlendCalibState | undefined;
-  cache = raw && typeof raw.a === 'number' ? raw : identity();
+  cache = raw && isUsable(raw) ? raw : identity();
   return cache;
+}
+
+function isUsable(s: BlendCalibState): boolean {
+  return Number.isFinite(s.a) && Number.isFinite(s.b) && s.a > 0;
 }
 
 function logit(p: number): number {
@@ -47,7 +56,7 @@ function logit(p: number): number {
 // Apply the calibrator to a blended score (synchronous against a loaded
 // snapshot). Identity until enough outcomes have been observed.
 export function calibrateFrom(state: BlendCalibState, score: number): number {
-  if (state.n < MIN_SAMPLES) return score;
+  if (state.n < MIN_SAMPLES || !isUsable(state)) return score;
   return sigmoid(state.a * logit(score) + state.b);
 }
 
@@ -65,7 +74,9 @@ export async function trainBlendCalib(now = Date.now()): Promise<{ samples: numb
   const samples: Array<{ x: number; y: number }> = [];
 
   for (const e of shown) {
-    const meta = e.meta as { scores?: number[] } | undefined;
+    const meta = e.meta as { scores?: number[]; model?: string } | undefined;
+    // Scores from an older model say nothing about the current one's scale.
+    if (meta?.model !== RECOMMEND_MODEL_VERSION) continue;
     const topScore = meta?.scores?.[0];
     const topDomain = e.domains?.[0];
     if (topScore === undefined || !topDomain) continue;
@@ -105,7 +116,8 @@ export async function trainBlendCalib(now = Date.now()): Promise<{ samples: numb
     b -= (lr * gb) / samples.length;
   }
 
-  const state: BlendCalibState = { a, b, n: samples.length, updatedAt: now };
+  const fit: BlendCalibState = { a, b, n: samples.length, updatedAt: now };
+  const state = isUsable(fit) ? fit : identity();
   cache = state;
   await db.kv.put({ key: KV_KEY, value: state, updatedAt: now });
   return { samples: samples.length };

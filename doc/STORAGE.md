@@ -78,8 +78,8 @@ The `kv` table is a free-form key-value store. Keys in use:
 | `domainText:v1` | Per-domain running mean text-embedding vector | [`persistence.ts`](../src/ml/persistence.ts) |
 | `circadian:v1` | Decayed 24-bin personal activity histogram (`hourActivityZ`) | [`persistence.ts`](../src/ml/persistence.ts) |
 | `urlPrefixes:v1` | Per-domain decayed 2-segment URL-prefix counts (top 5) | [`persistence.ts`](../src/ml/persistence.ts) |
-| `blendCalib:v1` | Platt calibration over the blended LR+RF+MLP score | [`persistence.ts`](../src/ml/persistence.ts) |
-| `evalHistory:v1` | Ring (~50) of eval/backtest runs — the lab notebook | [`persistence.ts`](../src/ml/persistence.ts) |
+| `blendCalib:v2` | Platt calibration over the blended LR+RF+MLP score (positive slope only) | [`blendcalib.ts`](../src/ml/blendcalib.ts) |
+| `evalHistory:v2` | Ring (~50) of eval/backtest runs — the lab notebook | [`persistence.ts`](../src/ml/persistence.ts) |
 | `mlpEnabled:v1` | Boolean — user toggle that adds the TinyMLP to the ensemble | [`persistence.ts`](../src/ml/persistence.ts) |
 | `sequenceMemory:v1` | Three-timescale next-domain sequence counts | [`persistence.ts`](../src/ml/persistence.ts) |
 | `errorLog:v1` | Persistent error ring-buffer (last 200 `{ts, context, message, stack}`) | [`errorlog.ts`](../src/shared/errorlog.ts) |

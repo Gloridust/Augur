@@ -23,8 +23,9 @@ it.skipIf(!file)('real backup: warm-up + leak-free evaluation', async () => {
   const imported = await writeDumpToDb(parsed.dump);
   console.log('imported', JSON.stringify(imported.counts));
   // Train from scratch: weights in an old backup came from older pipelines.
+  // KEEP_KV=1 scores with the stored state instead — what the user really saw.
   const stale = /^(model:|bandit:|sequence|transition|blendCalib|embedding|urlPrefixes|domainText|circadian)/;
-  await w.db.kv.bulkDelete((await w.db.kv.toArray()).map((r) => r.key).filter((k) => stale.test(k)));
+  if (!process.env.KEEP_KV) await w.db.kv.bulkDelete((await w.db.kv.toArray()).map((r) => r.key).filter((k) => stale.test(k)));
 
   const time = async <T>(label: string, f: () => Promise<T>): Promise<T> => {
     const t0 = Date.now();

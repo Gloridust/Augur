@@ -10,7 +10,7 @@
 // first (data.flush) and to drop its in-memory caches afterwards
 // (data.invalidate). See SettingsDialog.
 
-import { db, findDuplicateEventIds, MAINTENANCE_REBUILD_KEY } from './db';
+import { db, dropCoveredBootstrapEvents, findDuplicateEventIds, MAINTENANCE_REBUILD_KEY } from './db';
 import { loadErrorLog } from './errorlog';
 import { gunzip, gzipBlob, isGzip, isZip, readZip, writeZip } from './zip';
 
@@ -89,12 +89,13 @@ function stripId<T extends Record<string, unknown>>(row: T): Omit<T, 'id'> {
 async function dedupeAndFlagRebuild(): Promise<number> {
   const dups = await findDuplicateEventIds(db.events);
   if (dups.length) await db.events.bulkDelete(dups);
+  const removed = dups.length + (await dropCoveredBootstrapEvents());
   await db.kv.put({
     key: MAINTENANCE_REBUILD_KEY,
-    value: { reason: 'import', removed: dups.length },
+    value: { reason: 'import', removed },
     updatedAt: Date.now(),
   });
-  return dups.length;
+  return removed;
 }
 
 // Restore a backup into the database. Two modes:

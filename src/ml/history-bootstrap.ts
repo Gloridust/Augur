@@ -1,4 +1,4 @@
-import { db, extractDomain } from '../shared/db';
+import { BOOTSTRAP_TAG, db, extractDomain, firstLiveEventTs, isBootstrapEvent } from '../shared/db';
 import type { TabEvent } from '../shared/types';
 import { rebuildFromEvents } from './aggregate';
 
@@ -24,7 +24,6 @@ const MAX_HISTORY_ITEMS = 5000;
 const TOP_N_DETAILED = 200;
 const MAX_VISITS_PER_URL = 100;
 const HISTORY_BOOTSTRAP_KEY = 'historyBootstrappedAt';
-const BOOTSTRAP_TAG = 'history-bootstrap';
 
 export interface BootstrapResult {
   events: number;
@@ -53,10 +52,7 @@ export async function isHistoryBootstrapped(): Promise<boolean> {
 async function deleteBootstrapEvents(): Promise<number> {
   const all = await db.events.toArray();
   const ids = all
-    .filter((e) => {
-      const meta = e.meta as Record<string, unknown> | undefined;
-      return meta?.source === BOOTSTRAP_TAG;
-    })
+    .filter(isBootstrapEvent)
     .map((e) => e.id)
     .filter((id): id is number => id !== undefined);
   if (ids.length > 0) await db.events.bulkDelete(ids);
@@ -75,18 +71,24 @@ export async function bootstrapFromHistory(
 
   // Re-seed clears prior bootstrap-tagged events so we don't accumulate
   // duplicates. Live tab events are untouched.
-  if (opts.force) {
-    await deleteBootstrapEvents();
-  }
+  const deleted = opts.force ? await deleteBootstrapEvents() : 0;
 
   const now = Date.now();
   const startTime = now - LOOKBACK_DAYS * 24 * 60 * 60 * 1000;
+  // Only fill the time before live capture; after it, history repeats what
+  // the event log already has.
+  const endTime = Math.min(now, await firstLiveEventTs());
+  if (endTime <= startTime) {
+    if (deleted > 0) await rebuildFromEvents();
+    return { events: 0, domains: 0, skipped: true, reason: 'covered-by-live-log' };
+  }
 
   let items: chrome.history.HistoryItem[];
   try {
     items = await chrome.history.search({
       text: '',
       startTime,
+      endTime,
       maxResults: MAX_HISTORY_ITEMS,
     });
   } catch (err) {
@@ -120,9 +122,12 @@ export async function bootstrapFromHistory(
       // skip — fall through to lastVisitTime path
     }
     const recent = visits
-      .filter((v) => v.visitTime !== undefined && v.visitTime >= startTime)
+      .filter((v) => v.visitTime !== undefined && v.visitTime >= startTime && v.visitTime < endTime)
+      // Chrome Sync mixes in visits made on the user's other devices.
+      .filter((v) => (v as { isLocal?: boolean }).isLocal !== false)
       .slice(-MAX_VISITS_PER_URL);
     if (recent.length === 0) {
+      if (visits.length > 0) continue; // visited, but not here or not then
       const ts = item.lastVisitTime ?? now;
       events.push(makeEvent(ts, url, domain, item.title));
       continue;
@@ -142,6 +147,7 @@ export async function bootstrapFromHistory(
     if (!domain) continue;
     seenDomains.add(domain);
     const ts = item.lastVisitTime ?? now;
+    if (ts >= endTime) continue;
     events.push(makeEvent(ts, url, domain, item.title));
   }
 

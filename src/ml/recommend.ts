@@ -496,8 +496,8 @@ export async function scoreOpenCandidates(
       score = lrScore;
     }
     // Phase 4.2: calibrate the blended score against realized outcomes so
-    // the OracleHint threshold compares a genuine probability. Monotonic —
-    // ranking is unchanged.
+    // the OracleHint threshold compares a genuine probability. Increasing
+    // (blendcalib rejects any other fit) — ranking is unchanged.
     if (!opts.modelOverride) score = calibrateFrom(blendCalib, score);
     // Exploration: small additive jitter on the live path, decaying as the
     // arm accumulates impressions. Deterministic (eval) path: none.

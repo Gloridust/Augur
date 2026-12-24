@@ -12,6 +12,7 @@
 // onEvent is called for EVERY event, BEFORE the point-in-time state advances
 // past it, with a SwitchPoint when the event qualifies.
 
+import { isBootstrapEvent } from '../shared/db';
 import type { TabEvent } from '../shared/types';
 import type { PointInTimeAggregates } from './pit';
 
@@ -52,7 +53,7 @@ export async function walkEvents(
     const openLike = e.type === 'open' || e.type === 'navigate';
     if (openLike && e.domain && e.tabId !== undefined) {
       const arrival = e.type === 'open' || lastDomainByTab.get(e.tabId) !== e.domain;
-      const isBootstrap = (e.meta as Record<string, unknown> | undefined)?.source === 'history-bootstrap';
+      const isBootstrap = isBootstrapEvent(e);
       const focusedDomain = focusHistory[focusHistory.length - 1];
       const recentlyFocused = recent.map((r) => r.domain);
       if (

@@ -63,6 +63,30 @@ export class ChromeHomepageDB extends Dexie {
   }
 }
 
+// Rows synthesized from chrome.history (ml/history-bootstrap) carry this tag.
+export const BOOTSTRAP_TAG = 'history-bootstrap';
+
+export function isBootstrapEvent(e: TabEvent): boolean {
+  return (e.meta as Record<string, unknown> | undefined)?.source === BOOTSTRAP_TAG;
+}
+
+export async function firstLiveEventTs(): Promise<number> {
+  const first = await db.events.orderBy('ts').filter((e) => !isBootstrapEvent(e)).first();
+  return first?.ts ?? Infinity;
+}
+
+// History rows stand in for the time before Augur was watching. Once live
+// capture has begun they describe the same visits a second time (doubling
+// frecency and co-occurrence, and hiding real switches from training), so
+// drop any dated after it. Returns the number removed.
+export async function dropCoveredBootstrapEvents(): Promise<number> {
+  const since = await firstLiveEventTs();
+  if (since === Infinity) return 0;
+  const ids = await db.events.where('ts').aboveOrEqual(since).filter(isBootstrapEvent).primaryKeys();
+  if (ids.length) await db.events.bulkDelete(ids);
+  return ids.length;
+}
+
 export const MAINTENANCE_REBUILD_KEY = 'maintenance:rebuildAggregates';
 
 // Ids of events that duplicate the previous same-kind event for the same tab:

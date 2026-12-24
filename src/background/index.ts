@@ -1,4 +1,4 @@
-import { db, extractDomain, MAINTENANCE_REBUILD_KEY } from '../shared/db';
+import { db, dropCoveredBootstrapEvents, extractDomain, MAINTENANCE_REBUILD_KEY } from '../shared/db';
 import type { OpenSource, TabEvent, TabRuntimeState } from '../shared/types';
 import {
   decayAndPrune,
@@ -433,6 +433,8 @@ const STALE_KEYS = [
   'model:recommend:forest:v3', // v4: pool negatives, point-in-time features
   'model:recommend:mlp:v2', // v3: log-scaled inputs
   'transition:v1', // v2: was never trained past random init
+  'blendCalib:v1', // v2: a negative slope reversed the live ranking
+  'evalHistory:v1', // v2: scores from the leaking evaluator (hit@3 "80%")
 ];
 
 chrome.runtime.onInstalled.addListener((details) => {
@@ -456,6 +458,10 @@ chrome.runtime.onInstalled.addListener((details) => {
         await db.kv.bulkDelete(STALE_KEYS);
       } catch {
         // ignore — kv table may not be ready yet on first SW boot
+      }
+      const removed = await dropCoveredBootstrapEvents();
+      if (removed > 0) {
+        await db.kv.put({ key: MAINTENANCE_REBUILD_KEY, value: { reason: 'bootstrap-overlap', removed }, updatedAt: Date.now() });
       }
       await runPendingMaintenance();
     }
