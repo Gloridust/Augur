@@ -475,7 +475,7 @@ One person produces too little data to learn a ranking from; other people's brow
 - **Falls back** to Head A when the weights do not load or fewer than 5 sites are known.
 - **Suggestions**: a site dismissed in the last 24 h stays away. The model does not learn from clicks or dismissals.
 - **Search**: a history match gets `25·√p` on top of its text, visit and recency score.
-- **Cost** (Chrome, M3): about 0.1 s per ranking, 0.2 s when the worker had been stopped, about 1 s for a first replay of 60,000 events; 2.9 MB in the package.
+- **Cost** (Chrome, M3): 48–58 ms per ranking (41 candidates), 88–89 ms when the worker had been stopped, 0.4 s for a first replay of 60,000 events, two to three times that on a busy machine; 2.9 MB in the package.
 
 Measured on 675 opens from one person's 114 days (hit@3; each method sees only the past):
 
@@ -489,7 +489,7 @@ Measured on 675 opens from one person's 114 days (hit@3; each method sees only t
 
 ¹ Tuned on the first part, so only the second counts for it.
 
-Against Head A: 61 opens only the transformer got, 14 only the ensemble got (McNemar p = 4e-8). Half of the opens went to a site never visited before, which no history can rank, so of the reachable ones it gets 50 %. Its lead over LightGBM on the same data is small: 15 against 5 over all opens (p = 0.041), which met the rule written down beforehand for shipping it, but 5 against 1 on the second part alone (p = 0.22). On typed or new-tab opens alone the gain is not significant.
+Against Head A: 61 opens only the transformer got, 14 only the ensemble got (McNemar p = 4e-8). Half of the opens went to a site never visited before, which no history can rank, so of the reachable ones it gets 50 %. Its lead over LightGBM on the same data is small: 15 against 5 over all opens (p = 0.041), which met the rule written down beforehand for shipping it (significantly better over all opens; the rule named no level, this passes at 0.05), but 5 against 1 on the second part alone (p = 0.22). On typed or new-tab opens alone the gain is not significant.
 
 Tried and left out: title embeddings (no gain), fine-tuning on the user's own log (18.7 % on the second part), sorting pins with it (not significant), a bonus for sites of the same organisation (+0.9 points on the development part, p = 0.125: needs fresh data). The search bonus moved the right site to the top in 50.0 % of typed opens after one letter instead of 47.6 % (n = 82, not significant).
 

@@ -117,6 +117,33 @@ describe('deleting history', () => {
     expect(JSON.stringify(r.data)).not.toContain('private.example');
   });
 
+  it('leaves no trace in the saved state of the pretrained model', async () => {
+    const w = await lived();
+    withHistory(w, []);
+    const { NEXT_SITE_SNAPSHOT_KEY } = await import('../src/shared/db');
+    const sites = ['private.example', 'work.example', 'a.example', 'b.example', 'c.example', 'd.example', 'e.example'];
+    // Enough events for a snapshot to be written.
+    await w.db.events.bulkAdd(
+      Array.from({ length: 900 }, (_, i) => {
+        const domain = sites[Math.floor(i / 2) % sites.length];
+        return { ts: w.now + i * 60_000, type: i % 2 ? 'close' : 'navigate', tabId: 500 + (i >> 1), url: `https://${domain}/`, domain, title: domain, hourOfDay: 1, dayOfWeek: 1 };
+      }) as never[],
+    );
+    const saved = async () => {
+      await w.rpc({ kind: 'sites.likely' });
+      await w.persistAll();
+      const row = await w.db.kv.get(NEXT_SITE_SNAPSHOT_KEY);
+      return row && JSON.stringify(row, (_k, v) => (v instanceof Map ? [...v] : v));
+    };
+    expect(await saved()).toContain('private.example');
+    await w.forget({ sites: ['private.example'] });
+    const gone = await w.dump();
+    expect(gone).not.toContain('private.example');
+    const after = await saved();
+    expect(after).toContain('work.example');
+    expect(after).not.toContain('private.example');
+  });
+
   it('does not log the page again when a tab still showing it is closed', async () => {
     const w = await lived();
     withHistory(w, []);
