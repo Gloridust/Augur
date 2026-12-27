@@ -6,7 +6,9 @@ The full machine-learning pipeline: features, training, calibration, bandit, emb
 
 ## 1. Two heads, one class
 
-Augur runs **two recommendation heads**, both built on the same `OnlineLogReg` class:
+> **Since December 2026 a pretrained transformer ranks Smart Suggestions and the Oracle Hint** and nudges search results (§22). Head A below still trains on every open: it sorts the Pin row, fills in when the transformer cannot run, and explains the suggestions.
+
+Augur also runs **two recommendation heads** that learn on the device, both built on the same `OnlineLogReg` class:
 
 | Head | Predicts | Features | Source |
 |---|---|---|---|
@@ -262,7 +264,7 @@ All three update on the same `observe(history, next, ts, hour)` call. The LR hea
 
 At single-user data scale (~1000–10000 events), a multi-layer transformer would overfit massively and cold-start for weeks. The transformer's key intuition — *attention over similar contexts* — is preserved here via the embedding-smoothed long-term backoff: when the model has never seen `(slack → linear)` directly, it borrows mass from `(slack → jira)` and `(slack → asana)` weighted by skip-gram cosine similarity to `linear`. Same effect (similar contexts get similar predictions), at O(1) updates and zero cold-start.
 
-If the user base eventually generates enough cross-user data to make a real transformer trainable, that's a future migration. Not today's data scale.
+Trained on one person's log, a transformer did reach hit@3 20.7 %, against 17.9 % for the ensemble. Trained on other people's browsing it reaches 24.9 %, and that is the one that ships (§22).
 
 ### Candidate-pool augmentation
 
@@ -374,7 +376,7 @@ Largest sample available (backup of 2026-07-28, 46 days, all 217 switch points s
 - **Paired test** — on the same points, how many only the model got right vs only the baseline, with an exact McNemar p-value. Two overlapping Wilson intervals can't say whether the model beats frecency; this can. July 2026 trace, 3 seeds × splits of 7 and 10 days: hit@1 model-only 12–13 vs baseline-only 0, hit@3 20–22 vs 2–3, **p ≤ 0.0005** in every run.
 - **Breakdown** — per kind of open (`typed` in a new tab — the new-tab-page moment; `link` — new tab from a link; `inTab` — link followed in place) and the count of **novel** targets (never visited before the point: unreachable for any ranker, so `1 − novel/n` is the ceiling).
 
-Real-data check, opt-in and seeded so it repeats: `AUGUR_BACKUP=… npx vitest run tests/real-data.test.ts` imports a backup into a fake database, re-runs the warm-up chain and prints both reports.
+Real-data check, opt-in and seeded so it repeats: `AUGUR_BACKUP=… npx vitest run tests/real-data.test.ts` imports a backup into a fake database, re-runs the warm-up chain and prints the reports for the pretrained model (`SAMPLE=675` for the table in §22) and for Head A.
 
 ## 17. Inference performance
 
@@ -461,7 +463,35 @@ What each fix was worth on the July 2026 trace (backtest, 120 held-out switches;
 
 The middle rows are the honest-but-broken state: once nothing leaked, the trained ensemble was *below* a two-feature recency rule (10.8% / 20.8%). The last two rows are the actual model fixes. Ceiling: 56% (44% of the targets were first-ever visits).
 
-## 22. What's NOT done
+## 22. The pretrained next-site transformer
+
+[`src/ml/nextsite`](../src/ml/nextsite) · weights in [`public/model`](../public/model/NOTICE.md) (**CC BY-NC 4.0, non-commercial**, unlike the code)
+
+One person produces too little data to learn a ranking from; other people's browsing can teach it, as long as the model never sees *which* site it is looking at. So every input is a number about a site's past, not the site: 33 per candidate (how recently, how often on six time scales, at this hour, after this site, …) and 9 per visit.
+
+- **Model**: self-attention over the last 128 visits, up to 64 candidates attend to them, 718,795 parameters. Trained on 1,253 people of a public web-tracking panel, picked by its score on 157 others.
+- **Live state** ([`state.ts`](../src/ml/nextsite/state.ts)) is a pure function of the event log. Each call first reads the events logged since the last one; a snapshot in `kv` (`nextSiteState:v1`) spares a restarted worker the full replay. Serving, evaluation and tests share this one implementation.
+- **Probability** = softmax over the candidates × (1 − how often this person opens a site they had never been to).
+- **Falls back** to Head A when the weights do not load or fewer than 5 sites are known.
+- **Suggestions**: a site dismissed in the last 24 h stays away. The model does not learn from clicks or dismissals.
+- **Search**: a history match gets `25·√p` on top of its text, visit and recency score.
+- **Cost** (Chrome, M3): 63–76 ms per ranking, 65–83 ms with the snapshot read, 0.7–1.0 s for a first replay of 60,000 events; 2.9 MB in the package.
+
+Measured on 675 opens from one person's 114 days (hit@3; each method sees only the past):
+
+| | Jul–Sep (488, used to choose) | Oct on (187, opened once) | All |
+|---|---|---|---|
+| Frecency | 16.4 % | 9.1 % | 14.4 % |
+| Head A ensemble | 21.3 % | 9.1 % | 17.9 % |
+| Same features, own data only (LightGBM) | 23.2 % | 13.9 % | 20.6 % |
+| Public data, LightGBM ×5 | 25.6 % | 17.6 % | 23.4 % |
+| **Public data, transformer (ships)** | **26.8 %** | **19.8 %** | **24.9 %** |
+
+Against Head A: 61 opens only the transformer got, 14 only the ensemble got (McNemar p = 4e-8). Half of the opens went to a site never visited before, which no history can rank, so of the reachable ones it gets 50 %. The transformer is not proven better than LightGBM on the same data, and on typed or new-tab opens alone the gain is not significant.
+
+Tried and left out: title embeddings (no gain), fine-tuning on the user's own log (24.1 %), sorting pins with it (not significant), a bonus for sites of the same organisation (+0.9 points on the development part, p = 0.125: needs fresh data). The search bonus moved the right site to the top in 50.0 % of typed opens after one letter instead of 47.6 % (n = 82, not significant).
+
+## 23. What's NOT done
 
 Conscious choices to keep the model surface manageable:
 
@@ -469,7 +499,7 @@ Conscious choices to keep the model surface manageable:
 - **Isotonic calibration** — Platt assumes sigmoid-shaped miscalibration. Isotonic relaxes this but needs more samples to be stable. Platt is good enough for now.
 - **Per-domain bandit prior from category** — Beta(1,1) cold-start could be replaced with a category-derived prior (social, productivity, media). Needs a domain classifier first.
 - **Hash-trick feature crosses** — `domain × hour-of-day` would explicitly model "I always have docs.google.com open Monday 9am" patterns. Currently the model has to learn this implicitly via the cyclic time + per-domain hour softmax features.
-- **Learned-attention DIN / SASRec transformer** — v9's `dinAttention` is a *parameter-free* attention. A learned attention MLP (true DIN) or a small self-attention sequence model (SASRec) is the natural next step, but on one user's thousands of events it would overfit before it helped, and a hand-written backprop transformer in the SW is a real risk surface. Deferred until the recovered event history is large enough and a v9 backtest baseline exists to justify it. (The parameter-free `seqProbShort/Long/Time` + `dinAttention` already cover most of the "what comes next in the workflow" signal.)
+- **Learned-attention DIN inside Head A** — v9's `dinAttention` is a *parameter-free* attention. A learned attention MLP (true DIN) or a small self-attention sequence model (SASRec) trained in the SW would add a hand-written backprop to maintain. The pretrained transformer (§22) needs only the forward pass. (The parameter-free `seqProbShort/Long/Time` + `dinAttention` already cover most of the "what comes next in the workflow" signal.)
 
 ## See also
 

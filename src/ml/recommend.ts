@@ -31,6 +31,7 @@ import {
   loadRecommendModel,
   loadSequenceMemory,
   loadTransition,
+  RECOMMEND_MODEL_VERSION,
   saveBandit,
   saveMlp,
   saveRecommendModel,
@@ -47,6 +48,7 @@ import { hourActivityZFrom, loadCircadian } from './circadian';
 import { loadUrlPrefixes, topPrefixFrom } from './urlprefix';
 import { loadDomainText } from './domaintext';
 import { calibrateFrom, loadBlendCalib } from './blendcalib';
+import { likelySites, NEXT_SITE_MODEL } from './nextsite';
 import { clamp } from './math';
 
 const FEATURE_COUNT = RECOMMEND_FEATURE_NAMES.length;
@@ -277,11 +279,78 @@ export async function liveModels(): Promise<ModelBundle> {
   };
 }
 
+// What to open next. The pretrained model (./nextsite) ranks; the personal
+// ensemble below stands in while too few sites are known for it, or if its
+// weights cannot be read.
 export async function recommendOpen(
   context: RecommendCallContext,
 ): Promise<OpenCandidate[]> {
-  const ranked = await scoreOpenCandidates(context, { deterministic: false });
-  return ranked.slice(0, MAX_SUGGESTIONS);
+  const now = Date.now();
+  const [likely, dismissed] = await Promise.all([
+    likelySites([...(context.openDomains ?? []), ...(context.focusedDomain ? [context.focusedDomain] : [])], now),
+    recentlyDismissed(now),
+  ]);
+  if (!likely) {
+    const ranked = await scoreOpenCandidates(context, { deterministic: false });
+    return ranked.filter((c) => !dismissed.has(c.domain)).slice(0, MAX_SUGGESTIONS);
+  }
+  const top = likely.filter((s) => !dismissed.has(s.domain)).slice(0, MAX_SUGGESTIONS);
+  // The features say why a site is here (`reason`) and are what feedback on it
+  // trains the personal model with.
+  const m = await liveModels();
+  const { source, snapshot } = await servingSource(now);
+  const fc = contextFeatures(context, now, m);
+  return Promise.all(
+    top.map(async ({ domain, p }) => {
+      const features = await buildCandidateFeatures(fc, domain, source, m, {
+        isPinnedSomewhere: context.pinnedDomains?.includes(domain),
+      });
+      return {
+        domain,
+        ...(await pageOf(domain, m, snapshot)),
+        features,
+        score: p,
+        reason: summarizeOpenReason(features),
+        model: NEXT_SITE_MODEL,
+      };
+    }),
+  );
+}
+
+// Sites the user waved away today: no model should bring them straight back.
+const DISMISSED_MS = 24 * 60 * 60 * 1000;
+async function recentlyDismissed(now: number): Promise<Set<string>> {
+  const rows = await db.feedback.where('ts').above(now - DISMISSED_MS).toArray();
+  const out = new Set<string>();
+  for (const f of rows) {
+    if (f.surface !== 'open' || !f.domain) continue;
+    if (f.action === 'dismissed') out.add(f.domain);
+    else if (f.action === 'accepted') out.delete(f.domain);
+  }
+  return out;
+}
+
+function contextFeatures(context: RecommendCallContext, now: number, m: ModelBundle): FeatureContext {
+  return makeFeatureContext(
+    {
+      ts: now,
+      hour: context.hour,
+      dow: context.dow,
+      focusHistory: context.focusHistory ?? [],
+      focusedDomain: context.focusedDomain,
+      openDomains: context.openDomains,
+      sessionStartTs: context.sessionStartTs,
+    },
+    m,
+  );
+}
+
+// The page a suggestion opens. URL surfacing (Phase 4.3): prefer the domain's
+// top URL prefix (a precise, actionable page) over the bare last-seen URL.
+async function pageOf(domain: string, m: ModelBundle, snapshot?: TimeseriesSnapshot): Promise<{ url: string; title: string }> {
+  const last = snapshot?.lastSeenOf(domain) ?? (await lastEventForDomain(domain));
+  const url = topPrefixFrom(m.prefixes, domain).url ?? last.url ?? `https://${domain}`;
+  return { url, title: last.title ?? fallbackTitle(url, domain) };
 }
 
 // Score specific domains in the current context with the live ensemble and
@@ -299,18 +368,7 @@ export async function scoreDomains(
   const forest = await getForest();
   const forestReady = !!forest && forest.isReady(FEATURE_COUNT);
   const share = forestReady ? forestShareOf(forest!) : 0;
-  const fc = makeFeatureContext(
-    {
-      ts: now,
-      hour: context.hour,
-      dow: context.dow,
-      focusHistory: context.focusHistory ?? [],
-      focusedDomain: context.focusedDomain,
-      openDomains: context.openDomains,
-      sessionStartTs: context.sessionStartTs,
-    },
-    m,
-  );
+  const fc = contextFeatures(context, now, m);
   const pinnedSet = new Set(context.pinnedDomains ?? []);
   const out = new Map<string, number>();
   for (const d of domains) {
@@ -414,8 +472,8 @@ export function samplePoolNegatives(pool: DomainStats[], exclude: string, k: num
   return xs.slice(0, k);
 }
 
-// Full scoring path, shared by the live recommender and the offline
-// evaluator.
+// Full scoring path of the personal ensemble, shared by the live recommender
+// (when the pretrained model cannot rank) and the offline evaluator.
 //   deterministic — no exploration jitter (evaluation runs must repeat).
 //   modelOverride / forestOverride / mlpOverride — score with models trained
 //     on a time split (backtest) instead of the live ones.
@@ -460,19 +518,7 @@ export async function scoreOpenCandidates(
   const useMlp = !!mlp && mlp.isReady(FEATURE_COUNT);
 
   const pinnedSet = new Set(context.pinnedDomains ?? []);
-  const focusHistory = context.focusHistory ?? [];
-  const fc = makeFeatureContext(
-    {
-      ts: now,
-      hour: context.hour,
-      dow: context.dow,
-      focusHistory,
-      focusedDomain: context.focusedDomain,
-      openDomains: context.openDomains,
-      sessionStartTs: context.sessionStartTs,
-    },
-    m,
-  );
+  const fc = contextFeatures(context, now, m);
 
   const { pool, isColdStart } = await candidatePool(fc, src, m, { evaluation });
 
@@ -509,26 +555,17 @@ export async function scoreOpenCandidates(
       const positionBoost = 1 - i / Math.max(pool.length, 1);
       score = score * 0.4 + positionBoost * 0.6;
     }
-    let url = `https://${domain}`;
-    let title = domain;
-    if (!evaluation) {
-      // URL surfacing (Phase 4.3): prefer the domain's top URL prefix (a
-      // precise, actionable page) over the bare last-seen URL.
-      const prefHit = topPrefixFrom(m.prefixes, domain);
-      const last = snapshot?.lastSeenOf(domain) ?? (await lastEventForDomain(domain));
-      url = prefHit.url ?? last.url ?? url;
-      title = last.title ?? fallbackTitle(url, domain);
-    }
+    const page = evaluation ? { url: `https://${domain}`, title: domain } : await pageOf(domain, m, snapshot);
     const reason = isColdStart && features.freqDecay <= 0.5
       ? 'popular'
       : summarizeOpenReason(features);
     candidates.push({
       domain,
-      url,
-      title,
+      ...page,
       features,
       score: clamp(score, 0, 1),
       reason,
+      model: RECOMMEND_MODEL_VERSION,
     });
   }
   candidates.sort((a, b) => b.score - a.score);

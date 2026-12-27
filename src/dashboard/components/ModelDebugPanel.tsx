@@ -351,7 +351,7 @@ export function ModelDebugPanel() {
   const runEval = async (mode: 'replay' | 'backtest') => {
     setBusy(true);
     try {
-      const r = await evaluateModel({ sample: 250, mode, splitDays: 7 });
+      const r = await evaluateModel({ sample: 250, mode, splitDays: 7, ranker: mode === 'backtest' ? 'personal' : 'pretrained' });
       if (r) {
         setEvalResult(r);
         setEvalHistory(await fetchEvalHistory());

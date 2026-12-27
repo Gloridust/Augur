@@ -22,7 +22,7 @@
 
 Augur replaces Chrome's new tab page with a calm, paper-textured dashboard built around a single idea: **the page should know what you'll need before you ask**. · Augur 用一块克制的纸面仪表板替换 Chrome 新标签页，所有设计围绕一个核心：**这一页应该在你开口前就知道你想要什么。**
 
-Every interaction trains an on-device model — every tab open, every focus, every dismiss, every pin. The same model then powers the Pinned row, the Smart Suggestions, and the Cleanup hints, so a signal you give in one place sharpens everything else. · 每一次交互都在训练一个**完全本地的模型**——开标签、聚焦、忽略、置顶。同一个模型再驱动「置顶行」「智能推荐」「清理建议」这三处，你给的任何一个信号都会让所有推荐一起变聪明。
+A small transformer, pretrained on public browsing data and run entirely on your device, ranks what you are likely to open next. Beside it, on-device models keep learning from every tab open, focus, dismiss and pin: they order the Pinned row and find tabs to clean up. · 一个用公开浏览数据预训练的小型 Transformer **完全在本机运行**，预测你接下来要打开什么；另有本机模型从每次开标签、聚焦、忽略、置顶中持续学习，负责置顶行排序和清理建议。
 
 Nothing leaves your browser. Ever. · 没有任何数据离开浏览器，永远不会。
 
@@ -43,8 +43,8 @@ Nothing leaves your browser. Ever. · 没有任何数据离开浏览器，永远
 ### 🔮 Anticipation · 预判
 
 - **Oracle Hint** — when the model is genuinely confident (top candidate ≥ 0.55 calibrated), a Dynamic-Island capsule slides in at the top of the new tab with the three most-likely sites. ←/→ navigates, Enter opens, Esc dismisses, auto-hides after 3 s. · **灵动岛预测**：模型对"你下一步要打开什么"高把握时（top 候选概率 ≥0.55），新标签页顶部会弹出灵动岛胶囊，列出三个最可能的站点。←/→ 切换、Enter 打开、Esc 关闭，3 秒未操作自动消失。
-- **Smart Suggestions** rerank ~80 candidate domains every time the focused tab changes — model considers frecency, time-of-day, day-of-week, recency, embedding similarity to current page, last-24h velocity, and "did I just visit this in the past 30 min". · **智能推荐**每次切换聚焦标签都会对 ~80 个候选域名重排，模型同时看：衰减频次、时段、星期、最近访问、与当前页的嵌入相似度、最近 24 小时访问速度、最近 30 分钟会话上下文。
-- **Pin row** uses the same model — pins reorder by predicted relevance, with a 6-hour cooldown after you drag so manual arrangements stick. · **置顶行**用同一个模型——按预测相关度自动重排，但**手动拖动后 6 小时内冻结**，保证你刚整理好的不被打散。
+- **Smart Suggestions** rank up to 64 of your sites with the pretrained transformer: it reads your last 128 visits and how recently, how often and after which site each candidate was opened. On the author's own log the site opened next was among the top 3 in 24.9 % of cases, against 14.4 % for frecency; half of all opens go to a site never visited before. · **智能推荐**用预训练 Transformer 给最多 64 个网站排序：它读最近 128 次访问，以及每个候选网站多久前、多频繁、在哪个网站之后被打开。在作者自己的记录上，下一个打开的网站有 24.9% 的次数排在前 3，按频次排序是 14.4%；约一半的打开是从没去过的网站。
+- **Pin row** uses the on-device model — pins reorder by predicted relevance, with a 6-hour cooldown after you drag so manual arrangements stick. · **置顶行**用本机学习的模型——按预测相关度自动重排，但**手动拖动后 6 小时内冻结**，保证你刚整理好的不被打散。
 - **Cleanup card** flags open tabs you're about to abandon. Three-key feedback (close / stash / keep) trains the model in real time. · **清理卡片**标记你即将放弃的标签。三键反馈（关掉 / 暂存 / 保留）实时训练模型。
 - **Declutter** — for tab-hoarders. One button opens a review sheet of *every* stale tab, grouped by tier (never-viewed / idle ≥1w / ≥1d / ≥2h), safe tiers pre-checked, bulk close or stash. A count badge on the toolbar icon keeps the zombie total visible even when you're not on the dashboard. · **整理**：给标签囤积党。一键列出**所有**不活跃标签，按时效分层（从未查看 / 一周+ / 一天+ / 数小时），安全分层默认勾选，批量关闭或暂存。工具栏图标常驻显示僵尸标签数。
 
@@ -157,7 +157,9 @@ Then in Chrome / Edge / Brave: · 在 Chrome / Edge / Brave 里：
 └────────────────────────────────────────────────┘
 ```
 
-### Why one model for everything · 为什么用一个模型
+### Why one on-device model · 为什么本机只用一个模型
+
+> Smart Suggestions now come from the pretrained transformer ([doc/ML.md](doc/ML.md) §22); the on-device head below sorts pins and takes over when the transformer cannot run. · 智能推荐现在由预训练 Transformer 给出，下面的本机模型负责置顶排序，并在前者不可用时接替。
 
 Three places need to answer "is this URL relevant **right now** for **this user**?": Smart Suggestions, the Pin row, and (in cold-start) the candidate generator. Sharing one model means: · 三个地方都要回答"这个 URL 此刻对这个用户有多相关"：智能推荐、置顶行、冷启动候选生成。共享一个模型的意义：
 
@@ -272,6 +274,7 @@ src/
 │   ├── recommend.ts                  # Head A · candidate pool
 │   ├── rf-train.ts · eval.ts         # forest · replay warm-up · backtest
 │   ├── flush.ts · lazy.ts            # batched model writes · cached loads
+│   ├── nextsite/                     # pretrained transformer (Smart Suggestions, Oracle Hint)
 │   ├── pins.ts                       # Pin reranker (Head A consumer)
 │   ├── insights.ts                   # heatmap · today · any period
 │   ├── persistence.ts                # model + bandit state via kv
@@ -441,4 +444,4 @@ Style: TypeScript strict, no `any`, no `console.log` in committed code, prefer c
 
 ## License · 许可证
 
-[MIT](./LICENSE) · MIT 协议
+[MIT](./LICENSE) for the code. The pretrained weights in [`public/model`](./public/model/NOTICE.md) are **CC BY-NC 4.0 (non-commercial)**, like the public data they were trained on. · 代码为 MIT 协议；`public/model` 里的预训练权重与其训练数据一样，采用 **CC BY-NC 4.0（仅限非商业使用）**。

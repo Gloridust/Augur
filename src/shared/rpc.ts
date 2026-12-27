@@ -15,11 +15,13 @@ import type {
 } from './types';
 import type { InsightsBundle } from '../ml/insights';
 import type { ModelInspection } from '../ml/data-ops';
+import type { LikelySite } from '../ml/nextsite';
 import type { StashInput } from '../ml/stash';
 import type { PinRerankInput, PinRerankRow } from '../ml/pins';
 
 export type RpcRequest =
   | { kind: 'recommend.open' }
+  | { kind: 'sites.likely' }
   | { kind: 'recommend.cleanup' }
   | { kind: 'recommend.cleanup.all'; limit?: number }
   | { kind: 'cleanup.sweep' }
@@ -48,7 +50,7 @@ export type RpcRequest =
   | { kind: 'forest.retrain' }
   | { kind: 'sequence.rebuild' }
   | { kind: 'lr.replay' }
-  | { kind: 'model.evaluate'; sample?: number; mode?: 'replay' | 'backtest'; splitDays?: number; note?: string }
+  | { kind: 'model.evaluate'; sample?: number; mode?: 'replay' | 'backtest'; splitDays?: number; note?: string; ranker?: 'pretrained' | 'personal' }
   | { kind: 'model.evalHistory' }
   | { kind: 'model.mlpStatus' }
   | { kind: 'model.setMlp'; enabled: boolean }
@@ -85,6 +87,7 @@ export type RpcRequest =
 
 export type RpcResponse =
   | { ok: true; kind: 'recommend.open'; data: OpenCandidate[] }
+  | { ok: true; kind: 'sites.likely'; data: LikelySite[] }
   | { ok: true; kind: 'recommend.cleanup'; data: CleanupCandidate[] }
   | { ok: true; kind: 'recommend.cleanup.all'; data: CleanupCandidate[] }
   | { ok: true; kind: 'cleanup.sweep'; data: CleanupSweep }

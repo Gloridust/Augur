@@ -347,6 +347,7 @@ export interface OpenCandidate {
   features: RecommendFeatures;
   score: number;
   reason: string;
+  model: string; // which model ranked it; scores of two models don't compare
 }
 
 export interface FeedbackEvent {

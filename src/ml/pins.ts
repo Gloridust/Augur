@@ -13,10 +13,10 @@ export interface PinRerankRow {
   score: number;
 }
 
-// Score each pinned URL with the **same Head-A model** used for the smart
-// suggestions row — the live ensemble, through the shared feature builder.
-// Pins are not a separate ranking surface with hand-tuned weights; they're
-// another consumer of the open-recommendation model.
+// Score each pinned URL with the personal open-recommendation ensemble,
+// through the shared feature builder. (The pretrained model ranks sites that
+// are NOT open; a pin row holds open ones too. On ~88 replayed opens it did
+// not order a pin row significantly better.)
 //
 // The only product-specific addition is a fading "new pin boost" so a freshly
 // added pin always comes to the front for ~24h regardless of model output —

@@ -41,8 +41,9 @@ it.skipIf(!file)('real backup: warm-up + leak-free evaluation', async () => {
   await time('forest', () => trainRecommendForest());
 
   const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
-  for (const mode of ['backtest', 'replay'] as const) {
-    const e = await evaluateRecommend({ mode, sample: 250, splitDays: Number(process.env.SPLIT_DAYS ?? 7), persist: false, prequential: process.env.FROZEN ? false : true });
+  // What serves (pretrained, SAMPLE newest points), then the on-device ensemble.
+  for (const [mode, ranker, sample] of [['replay', 'pretrained', Number(process.env.SAMPLE ?? 250)], ['backtest', 'personal', 250], ['replay', 'personal', 250]] as const) {
+    const e = await evaluateRecommend({ mode, ranker, sample, splitDays: Number(process.env.SPLIT_DAYS ?? 7), persist: false, prequential: process.env.FROZEN ? false : true });
     console.log(
       `${mode} [${e.ensemble}] n=${e.evaluated} novel=${e.novel} in-pool=${pct(e.model.recallAtPool)}\n` +
         `  model    hit@1 ${pct(e.model.hit1)} (${e.ci.hit1.map(pct).join('–')})  hit@3 ${pct(e.model.hit3)}  hit@5 ${pct(e.model.hit5)}  MRR ${e.model.mrr.toFixed(3)}\n` +

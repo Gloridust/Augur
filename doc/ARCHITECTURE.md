@@ -171,6 +171,7 @@ src/
 │   ├── recommend.ts                  # Head A (open recommender) + candidate pool
 │   ├── rf-train.ts · eval.ts         # forest, replay warm-up, backtest/replay eval
 │   ├── flush.ts · lazy.ts            # batched writes, cached loads
+│   ├── nextsite/                     # pretrained transformer: state from the log, forward pass
 │   ├── pins.ts                       # pin reranker (Head A consumer)
 │   ├── insights.ts                   # heatmap, today, any period
 │   ├── persistence.ts                # KV load/save (model + bandit + embedding)
@@ -201,6 +202,7 @@ src/
     └── i18n/{index.ts, en.json, zh.json}
 public/
 ├── _locales/{en,zh_CN}/messages.json # MV3 manifest-level i18n
+├── model/                            # pretrained weights + their licence (CC BY-NC)
 ├── icons/icon.svg                    # source for build-time PNG generation
 └── demo/                             # README screenshots; stripped from zip
 ```

@@ -40,6 +40,7 @@ import {
 // import() from the worker. There's no circular dependency through messaging.
 import { evaluateRecommend } from '../ml/eval';
 import { loadEvalHistory } from '../ml/persistence';
+import { likelySites } from '../ml/nextsite';
 import { rerankPins } from '../ml/pins';
 import {
   deleteStashed,
@@ -133,6 +134,10 @@ async function handle(req: RpcRequest): Promise<RpcResponse> {
         const data = await recommendOpen(ctx);
         await recordRecommendImpressions(data);
         return { ok: true, kind: 'recommend.open', data };
+      }
+      case 'sites.likely': {
+        const { openDomains } = await buildContext();
+        return { ok: true, kind: 'sites.likely', data: (await likelySites(openDomains)) ?? [] };
       }
       case 'recommend.cleanup': {
         const tabs = await chrome.tabs.query({});
@@ -238,6 +243,7 @@ async function handle(req: RpcRequest): Promise<RpcResponse> {
           mode: req.mode ?? 'replay',
           splitDays: req.splitDays,
           note: req.note,
+          ranker: req.ranker,
         });
         return { ok: true, kind: 'model.evaluate', data };
       }

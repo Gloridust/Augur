@@ -33,6 +33,13 @@ export async function fetchOpenRecommendations(): Promise<OpenCandidate[]> {
   return r.ok && r.kind === 'recommend.open' ? r.data : [];
 }
 
+// How likely each known site is to be the next one opened. Empty when there
+// is too little history for the model.
+export async function fetchLikelySites(): Promise<Map<string, number>> {
+  const r = await callRpc({ kind: 'sites.likely' });
+  return new Map(r.ok && r.kind === 'sites.likely' ? r.data.map((s) => [s.domain, s.p]) : []);
+}
+
 export async function fetchCleanupRecommendations(): Promise<CleanupCandidate[]> {
   const r = await callRpc({ kind: 'recommend.cleanup' });
   return r.ok && r.kind === 'recommend.cleanup' ? r.data : [];
@@ -274,13 +281,14 @@ export interface EvalReportData {
   tookMs: number;
 }
 export async function evaluateModel(
-  opts: { sample?: number; mode?: 'replay' | 'backtest'; splitDays?: number } = {},
+  opts: { sample?: number; mode?: 'replay' | 'backtest'; splitDays?: number; ranker?: 'pretrained' | 'personal' } = {},
 ): Promise<EvalReportData | null> {
   const r = await callRpc({
     kind: 'model.evaluate',
     sample: opts.sample ?? 250,
     mode: opts.mode ?? 'replay',
     splitDays: opts.splitDays,
+    ranker: opts.ranker,
   });
   return r.ok && r.kind === 'model.evaluate' ? r.data : null;
 }

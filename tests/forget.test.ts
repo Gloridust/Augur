@@ -70,7 +70,10 @@ async function lived() {
   const dump = async () => {
     await w.persistAll();
     const { readAllTables } = await import('../src/shared/backup');
-    return JSON.stringify(await readAllTables()) + JSON.stringify(await w.c.storage.session.get(null));
+    const { NEXT_SITE_SNAPSHOT_KEY } = await import('../src/shared/db');
+    // The next-site snapshot is not in backups, and is not plain JSON.
+    const snapshot = JSON.stringify(await w.db.kv.get(NEXT_SITE_SNAPSHOT_KEY), (_k, v) => (v instanceof Map ? [...v] : v)) ?? '';
+    return snapshot + JSON.stringify(await readAllTables()) + JSON.stringify(await w.c.storage.session.get(null));
   };
   const forget = async (what: Forget) => {
     const r = await rpc({ kind: 'history.forget', what });

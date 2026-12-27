@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { extractDomain } from '../../shared/db';
 import { usePins } from '../hooks/usePins';
 import { useTabs } from '../hooks/useTabs';
+import { fetchLikelySites } from '../api/recommendations';
 import { onForgotten } from '../liveRefresh';
 import { matchScore } from './match';
 
@@ -41,12 +42,14 @@ export function useLauncherResults(query: string, active: boolean): LauncherHit[
   const { tabs } = useTabs();
   const { pins } = usePins();
   const [history, setHistory] = useState<chrome.history.HistoryItem[]>([]);
+  const [likely, setLikely] = useState<Map<string, number>>(new Map());
   const requested = useRef(false);
 
   useEffect(() => {
     if (!active || requested.current) return;
     requested.current = true;
     void loadHistory().then(setHistory);
+    void fetchLikelySites().then(setLikely, () => undefined);
   }, [active]);
   useEffect(
     () =>
@@ -110,19 +113,25 @@ export function useLauncherResults(query: string, active: boolean): LauncherHit[
             domain,
             score: boosted(
               matchScore(q, { title: h.title, url: h.url, domain }),
-              Math.min(10, Math.log1p(h.visitCount ?? 0) * 2) + recencyBonus(h.lastVisitTime),
+              Math.min(10, Math.log1p(h.visitCount ?? 0) * 2) + recencyBonus(h.lastVisitTime) + likelyBonus(likely.get(domain)),
             ),
           };
         }),
       LIMITS.history,
     );
     return [...tabHits, ...pinHits, ...historyHits];
-  }, [query, tabs, pins, history]);
+  }, [query, tabs, pins, history, likely]);
 }
 
 // Bonuses only rank among matches; they never make a non-match appear.
 function boosted(score: number, bonus: number): number {
   return score > 0 ? score + bonus : 0;
+}
+
+// A site the model expects next goes first among equal matches: 5 for a 4 %
+// chance, 12 for one in four.
+function likelyBonus(p: number | undefined): number {
+  return p ? 25 * Math.sqrt(p) : 0;
 }
 
 function recencyBonus(ts: number | undefined): number {

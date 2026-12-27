@@ -10,7 +10,7 @@
 // first (data.flush) and to drop its in-memory caches afterwards
 // (data.invalidate). See SettingsDialog.
 
-import { db, dropCoveredBootstrapEvents, findDuplicateEventIds, MAINTENANCE_REBUILD_KEY } from './db';
+import { db, dropCoveredBootstrapEvents, findDuplicateEventIds, MAINTENANCE_REBUILD_KEY, NEXT_SITE_SNAPSHOT_KEY } from './db';
 import { loadErrorLog } from './errorlog';
 import { gunzip, gzipBlob, isGzip, isZip, readZip, writeZip } from './zip';
 
@@ -50,7 +50,7 @@ export async function readAllTables(): Promise<DataDump> {
     db.stash.toArray(),
     db.workspaces.toArray(),
     db.pins.toArray(),
-    db.kv.toArray(),
+    db.kv.where('key').notEqual(NEXT_SITE_SNAPSHOT_KEY).toArray(),
   ]);
   return {
     schemaVersion: 4,
@@ -90,6 +90,7 @@ async function dedupeAndFlagRebuild(): Promise<number> {
   const dups = await findDuplicateEventIds(db.events);
   if (dups.length) await db.events.bulkDelete(dups);
   const removed = dups.length + (await dropCoveredBootstrapEvents());
+  await db.kv.delete(NEXT_SITE_SNAPSHOT_KEY);
   await db.kv.put({
     key: MAINTENANCE_REBUILD_KEY,
     value: { reason: 'import', removed },

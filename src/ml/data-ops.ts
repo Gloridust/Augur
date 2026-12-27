@@ -8,6 +8,7 @@ import { clearDomainTextCache } from './domaintext';
 import { clearBlendCalibCache } from './blendcalib';
 import { clearEmbeddingCache, getEmbedding } from './embedding-train';
 import { CLEANUP_FEATURE_NAMES, RECOMMEND_FEATURE_NAMES } from './features';
+import { clearNextSiteCache } from './nextsite';
 import { clearRecommendCaches } from './recommend';
 import {
   loadBandit,
@@ -42,6 +43,7 @@ export function invalidateAfterExternalWrite(): void {
 function clearAllCaches(): void {
   clearCleanupCaches();
   clearRecommendCaches();
+  clearNextSiteCache();
   clearEmbeddingCache();
   clearCircadianCache();
   clearUrlPrefixCache();
@@ -68,6 +70,7 @@ export async function resetModelsOnly(): Promise<void> {
         k.startsWith('transition:') ||
         k.startsWith('domainText:') ||
         k.startsWith('blendCalib:') ||
+        k.startsWith('nextSiteState:') ||
         k === 'mlpEnabled:v1' ||
         k === 'lastEmbedTrainAt' ||
         k === 'lastAggregateAt',

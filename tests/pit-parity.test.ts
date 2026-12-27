@@ -131,12 +131,16 @@ describe('evaluator', () => {
     }
     await w.db.events.bulkAdd(events);
 
-    const replay = await evaluateRecommend({ mode: 'replay', sample: 30, persist: false });
+    const shipped = await evaluateRecommend({ sample: 30, persist: false });
+    expect(shipped.ensemble).toBe('transformer');
+    expect(shipped.evaluated).toBeGreaterThan(0);
+
+    const replay = await evaluateRecommend({ mode: 'replay', sample: 30, persist: false, ranker: 'personal' });
     expect(replay.evaluated).toBeGreaterThan(0);
     expect(replay.ci.hit3[0]).toBeLessThanOrEqual(replay.model.hit3);
     expect(replay.ci.hit3[1]).toBeGreaterThanOrEqual(replay.model.hit3);
 
-    const back = await evaluateRecommend({ mode: 'backtest', sample: 30, splitDays: 5, persist: false });
+    const back = await evaluateRecommend({ mode: 'backtest', sample: 30, splitDays: 5, persist: false, ranker: 'personal' });
     expect(back.evaluated).toBeGreaterThan(0);
     expect(back.ensemble.startsWith('lr')).toBe(true);
     // A strict daily habit is learnable: the model must beat chance (1/3 top-1).

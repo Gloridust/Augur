@@ -7,6 +7,12 @@
 // own visit made it look "visited in the last 30 min, 0 h ago", which the
 // model had learned to exploit, so its scores were inflated.)
 //
+// The model under test is the one that serves: the pretrained next-site model
+// (./nextsite), which never trains on this person, so both modes are honest
+// for it and differ only in which points they take (newest `sample`, or those
+// of the last `splitDays`). `ranker: 'personal'` tests the on-device ensemble
+// instead, and for that one the modes differ as follows.
+//
 // REPLAY: the CURRENT live model ranks candidates at the newest test points.
 // It has trained on these events, so it is optimistic — use it for RELATIVE
 // before/after comparisons.
@@ -41,11 +47,13 @@ import { RECOMMEND_FEATURE_NAMES, RECOMMEND_WEIGHT_PRIOR } from './features';
 import { OnlineLogReg } from './models/logreg';
 import { TinyMLP } from './models/mlp';
 import { BetaBandit } from './models/bandit';
+import { loadNextSiteWeights, NEXT_SITE_MODEL, rankSites } from './nextsite';
+import { NextSiteState } from './nextsite/state';
 import { appendEvalHistory, freshRecommendModel, RECOMMEND_MODEL_VERSION } from './persistence';
 import { PointInTimeAggregates } from './pit';
 import { liveModels, mlpStatus, scoreOpenCandidates, trainImplicitOpen } from './recommend';
 import { trainRecommendForest } from './rf-train';
-import { walkEvents } from './walk';
+import { walkEvents, type SwitchPoint } from './walk';
 
 export interface EvalMetrics {
   hit1: number;
@@ -134,6 +142,7 @@ export async function evaluateRecommend(opts: {
   // Backtest only: keep learning online through the test period (default)
   // or freeze the LR at the split.
   prequential?: boolean;
+  ranker?: 'pretrained' | 'personal';
 } = {}): Promise<EvalReport> {
   const t0 = Date.now();
   const mode = opts.mode ?? 'replay';
@@ -151,17 +160,18 @@ export async function evaluateRecommend(opts: {
   });
   const testCandidates = mode === 'backtest' ? allPoints.filter((e) => e.ts >= splitTs) : allPoints;
   const testSet = new Set(testCandidates.slice(-sample));
+  const pretrained = opts.ranker === 'personal' ? null : await loadNextSiteWeights();
   const trainSet = new Set(
-    mode === 'backtest' ? allPoints.filter((e) => e.ts < splitTs).slice(-MAX_TRAIN_POINTS) : [],
+    mode === 'backtest' && !pretrained ? allPoints.filter((e) => e.ts < splitTs).slice(-MAX_TRAIN_POINTS) : [],
   );
 
   // ── Split-local models (backtest) ─────────────────────────────────────
   let modelOverride: OnlineLogReg | undefined;
   let mlpOverride: TinyMLP | null | undefined;
   let forestOverride: Awaited<ReturnType<typeof trainRecommendForest>>['forest'] | null | undefined;
-  let ensemble = 'live';
+  let ensemble = pretrained ? 'transformer' : 'live';
   let bandit = (await liveModels()).bandit;
-  if (mode === 'backtest') {
+  if (mode === 'backtest' && !pretrained) {
     bandit = new BetaBandit();
     modelOverride = freshRecommendModel(FEATURE_COUNT, RECOMMEND_WEIGHT_PRIOR);
     const useMlp = (await mlpStatus()).enabled;
@@ -190,7 +200,13 @@ export async function evaluateRecommend(opts: {
   const reach = { n: 0, h1: 0, h3: 0, b3: 0 };
   const paired = { hit1: { m: 0, b: 0 }, hit3: { m: 0, b: 0 } };
 
+  const state = new NextSiteState();
   await walkEvents(events, pit, async (e, point) => {
+    await visit(e, point);
+    if (pretrained) state.step(e);
+  });
+
+  async function visit(e: TabEvent, point: SwitchPoint | null): Promise<void> {
     if (!point) return;
     const src = pit.source(e.ts);
     const learn = () =>
@@ -212,9 +228,9 @@ export async function evaluateRecommend(opts: {
     if (!testSet.has(e)) return;
 
     const target = e.domain!;
-    let ranked;
+    let ranked: Array<{ domain: string }>;
     try {
-      ranked = await scoreOpenCandidates(
+      ranked = pretrained ? rankSites(pretrained, state, e.ts, point.openDomains) : await scoreOpenCandidates(
         {
           hour: e.hourOfDay ?? new Date(e.ts).getHours(),
           dow: e.dayOfWeek ?? new Date(e.ts).getDay(),
@@ -270,8 +286,8 @@ export async function evaluateRecommend(opts: {
     // deployed model has seen this one. The forest stays as fit at the split
     // (live, it refits every 8 h). Scoring always precedes learning, so no
     // point is ever scored by a model that trained on it.
-    if (opts.prequential !== false && mode === 'backtest') await learn();
-  });
+    if (opts.prequential !== false && mode === 'backtest' && !pretrained) await learn();
+  }
 
   const n = Math.max(1, evaluated);
   const report: EvalReport = {
@@ -327,7 +343,7 @@ export async function evaluateRecommend(opts: {
       ts: Date.now(),
       mode,
       sample: evaluated,
-      modelVersion: RECOMMEND_MODEL_VERSION,
+      modelVersion: pretrained ? NEXT_SITE_MODEL : RECOMMEND_MODEL_VERSION,
       note: opts.note,
       model: report.model,
       baseline: report.baseline,

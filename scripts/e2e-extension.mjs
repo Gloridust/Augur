@@ -285,6 +285,42 @@ try {
   // Not "> 0": nobody touching the computer counts as idle, and logs 0.
   check('insights.period adds up the logged time in view, in under 3 s', stats.focusMs === stats.logged && stats.ms < 3000, JSON.stringify(stats));
 
+  // The pretrained model on a year-sized log: 60,000 rows, 120 sites.
+  const next = await evaluate(dS, `(async () => {
+    const rpc = (req) => new Promise((res) => chrome.runtime.sendMessage(req, res));
+    const timed = async (f) => { const t0 = performance.now(); const r = await f(); return [Math.round(performance.now() - t0), r]; };
+    const store = (mode) => new Promise((res) => { const q = indexedDB.open('augur'); q.onsuccess = () => res(q.result.transaction('events', mode).objectStore('events')); });
+    const done = (req) => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+    const before = Date.now() - 366 * 864e5;
+    const ids = [];
+    let s = await store('readwrite');
+    for (let i = 0; i < 20000; i++) {
+      const ts = before + i * 20 * 6e4;
+      const domain = 'n' + ((i * 7 + (i % 11) * (i % 13)) % 120) + '.example';
+      for (const [k, type] of ['open', 'focus', 'close'].entries()) {
+        const q = s.add({ ts: ts + k * 3e5, type, tabId: 1e6 + i, domain, url: 'https://' + domain + '/', title: domain, hourOfDay: 0, dayOfWeek: 0 });
+        q.onsuccess = () => ids.push(q.result);
+      }
+    }
+    await new Promise((res) => { s.transaction.oncomplete = res; });
+    await rpc({ kind: 'data.invalidate' });
+    const [replayMs, r] = await timed(() => rpc({ kind: 'sites.likely' }));
+    const [rankMs] = await timed(() => rpc({ kind: 'sites.likely' }));
+    const [openMs, open] = await timed(() => rpc({ kind: 'recommend.open' }));
+    await rpc({ kind: 'data.flush' });
+    await rpc({ kind: 'data.invalidate' });
+    const [snapshotMs, again] = await timed(() => rpc({ kind: 'sites.likely' }));
+    const [weightsMs, bytes] = await timed(async () => (await (await fetch(chrome.runtime.getURL('model/next-site.bin'))).arrayBuffer()).byteLength);
+    s = await store('readwrite');
+    for (const id of ids) s.delete(id);
+    await new Promise((res) => { s.transaction.oncomplete = res; });
+    await rpc({ kind: 'aggregate.rebuild' });
+    return { sites: r.data?.length, drift: Math.max(...r.data.map((x) => Math.abs(x.p - (again.data.find((y) => y.domain === x.domain)?.p ?? 1)))), model: open.data?.[0]?.model, replayMs, snapshotMs, rankMs, openMs, weightsMs, bytes };
+  })()`);
+  // Seconds pass between the calls, so the numbers may move a little.
+  check('pretrained model ranks in the worker, the same from its snapshot', next.sites > 30 && next.model === 'nextSite:v1' && next.drift < 0.001, JSON.stringify(next));
+  check('ranking takes under 0.5 s, 3 s for the first replay of 60,000 rows', next.rankMs < 500 && next.snapshotMs < 1000 && next.replayMs < 3000, `${next.rankMs} / ${next.snapshotMs} / ${next.replayMs} ms`);
+
   // Deleting history, in Chrome itself and in Augur's log.
   const gone = await evaluate(dS, `(async () => {
     const rpc = (what) => new Promise((res) => chrome.runtime.sendMessage({ kind: 'history.forget', what }, res));

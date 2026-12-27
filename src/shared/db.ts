@@ -89,6 +89,10 @@ export async function dropCoveredBootstrapEvents(): Promise<number> {
 
 export const MAINTENANCE_REBUILD_KEY = 'maintenance:rebuildAggregates';
 
+// What the next-site model remembers of the event log (ml/nextsite). Derived:
+// dropped whenever the log is edited, left out of backups.
+export const NEXT_SITE_SNAPSHOT_KEY = 'nextSiteState:v1';
+
 // Ids of events that duplicate the previous same-kind event for the same tab:
 //   navigate — same url within 1 s of the tab's previous navigate
 //   focus/blur — within 1 s of the tab's previous focus/blur, with no

@@ -1,5 +1,6 @@
 import { db } from '../shared/db';
 import type { CoOccurrence, DomainStats, TabEvent } from '../shared/types';
+import { resetNextSite } from './nextsite';
 
 const VISIT_DECAY_TAU_DAYS = 14;
 const VISIT_DECAY_TAU_MS = VISIT_DECAY_TAU_DAYS * 24 * 60 * 60 * 1000;
@@ -186,6 +187,8 @@ export async function rebuildFromEvents(now: number = Date.now()): Promise<{
   domains: number;
   pairs: number;
 }> {
+  // Called whenever rows of the log were removed or added after the fact.
+  await resetNextSite();
   const events = await db.events.orderBy('ts').toArray();
   const r = new AggregateReplayer();
   for (const e of events) r.apply(e);

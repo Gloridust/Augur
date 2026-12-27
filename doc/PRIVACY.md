@@ -10,7 +10,7 @@ What Augur observes, where it stores it, and what (if anything) leaves the brows
 
 This is not just a marketing claim — it's a constraint that shaped every architectural decision:
 
-- The ML pipeline runs in the service worker, not on a server.
+- The ML pipeline runs in the service worker, not on a server. The pretrained ranking model ships inside the extension: it is never downloaded or updated on its own, and nothing about your browsing goes back into it.
 - The chat assistant uses Chrome's on-device Gemini Nano, not a hosted API.
 - The history bootstrap reads from `chrome.history` (local), not from any sync service.
 - The manifest declares no `host_permissions` — the extension cannot, by design, reach out to arbitrary websites.

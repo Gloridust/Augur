@@ -82,6 +82,7 @@ The `kv` table is a free-form key-value store. Keys in use:
 | `evalHistory:v2` | Ring (~50) of eval/backtest runs — the lab notebook | [`persistence.ts`](../src/ml/persistence.ts) |
 | `mlpEnabled:v1` | Boolean — user toggle that adds the TinyMLP to the ensemble | [`persistence.ts`](../src/ml/persistence.ts) |
 | `sequenceMemory:v1` | Three-timescale next-domain sequence counts | [`persistence.ts`](../src/ml/persistence.ts) |
+| `nextSiteState:v1` | What the pretrained model knows of the event log up to a given event id. Rebuilt from `events` when missing, deleted when history is deleted, left out of backups | [`nextsite/index.ts`](../src/ml/nextsite/index.ts) |
 | `errorLog:v1` | Persistent error ring-buffer (last 200 `{ts, context, message, stack}`) | [`errorlog.ts`](../src/shared/errorlog.ts) |
 | `lastAggregateAt` | Number — ms timestamp of the last `decayAndPrune` run | [`setLastAggregateAt`](../src/ml/persistence.ts) |
 | `lastEmbedTrainAt` | Number — ms timestamp | [`saveEmbedding`](../src/ml/persistence.ts) (side effect) |

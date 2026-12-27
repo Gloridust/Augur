@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Avatar, Box } from '@mui/material';
 import KeyboardReturnIcon from '@mui/icons-material/KeyboardReturn';
 import type { OpenCandidate } from '../../shared/types';
-import { RECOMMEND_MODEL_VERSION } from '../../ml/persistence';
 import { logUiEvent, reportOpenFeedback } from '../api/recommendations';
 import { sharedOpenRecommendations, whenVisible } from '../liveRefresh';
 import { isOracleHintEnabled } from '../hooks/useOracleHintPref';
@@ -124,7 +123,7 @@ export function OracleHint() {
           type: 'oracle_shown',
           domains: items.slice(0, 3).map((c) => c.domain),
           meta: {
-            model: RECOMMEND_MODEL_VERSION,
+            model: items[0].model,
             scores: items.slice(0, 3).map((c) => c.score),
             reasons: items.slice(0, 3).map((c) => c.reason),
           },
