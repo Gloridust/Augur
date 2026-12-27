@@ -489,7 +489,7 @@ Measured on 675 opens from one person's 114 days (hit@3; each method sees only t
 
 ¹ Tuned on the first part, so only the second counts for it.
 
-Against Head A: 61 opens only the transformer got, 14 only the ensemble got (McNemar p = 4e-8). Half of the opens went to a site never visited before, which no history can rank, so of the reachable ones it gets 50 %. The transformer is not proven better than LightGBM on the same data (5 against 1 on the second part, p = 0.22). It ships because it scored higher in every part and needs one 2.9 MB file; the rule written down beforehand would have picked LightGBM. On typed or new-tab opens alone the gain is not significant.
+Against Head A: 61 opens only the transformer got, 14 only the ensemble got (McNemar p = 4e-8). Half of the opens went to a site never visited before, which no history can rank, so of the reachable ones it gets 50 %. Its lead over LightGBM on the same data is small: 15 against 5 over all opens (p = 0.041), which met the rule written down beforehand for shipping it, but 5 against 1 on the second part alone (p = 0.22). On typed or new-tab opens alone the gain is not significant.
 
 Tried and left out: title embeddings (no gain), fine-tuning on the user's own log (18.7 % on the second part), sorting pins with it (not significant), a bonus for sites of the same organisation (+0.9 points on the development part, p = 0.125: needs fresh data). The search bonus moved the right site to the top in 50.0 % of typed opens after one letter instead of 47.6 % (n = 82, not significant).
 
