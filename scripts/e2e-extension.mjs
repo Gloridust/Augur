@@ -308,18 +308,32 @@ try {
     const [rankMs] = await timed(() => rpc({ kind: 'sites.likely' }));
     const [openMs, open] = await timed(() => rpc({ kind: 'recommend.open' }));
     await rpc({ kind: 'data.flush' });
-    await rpc({ kind: 'data.invalidate' });
-    const [snapshotMs, again] = await timed(() => rpc({ kind: 'sites.likely' }));
-    const [weightsMs, bytes] = await timed(async () => (await (await fetch(chrome.runtime.getURL('model/next-site.bin'))).arrayBuffer()).byteLength);
-    s = await store('readwrite');
-    for (const id of ids) s.delete(id);
-    await new Promise((res) => { s.transaction.oncomplete = res; });
-    await rpc({ kind: 'aggregate.rebuild' });
-    return { sites: r.data?.length, drift: Math.max(...r.data.map((x) => Math.abs(x.p - (again.data.find((y) => y.domain === x.domain)?.p ?? 1)))), model: open.data?.[0]?.model, replayMs, snapshotMs, rankMs, openMs, weightsMs, bytes };
+    window.nextTest = { ids, sites: r.data };
+    return { sites: r.data?.length, model: open.data?.[0]?.model, replayMs, rankMs, openMs };
   })()`);
+  // Chrome stops an idle worker; the next message starts it from nothing:
+  // code, weights and snapshot all have to load again.
+  await send('ServiceWorker.enable', {}, dS);
+  await send('ServiceWorker.stopAllWorkers', {}, dS);
+  await sleep(500);
+  const workers = (await send('Target.getTargets')).targetInfos.filter((t) => t.type === 'service_worker').length;
+  Object.assign(next, { stopped: workers === 0 }, await evaluate(dS, `(async () => {
+    const rpc = (req) => new Promise((res) => chrome.runtime.sendMessage(req, res));
+    const t0 = performance.now();
+    const again = await rpc({ kind: 'sites.likely' });
+    const restartMs = Math.round(performance.now() - t0);
+    const { ids, sites } = window.nextTest;
+    await new Promise((res) => { const q = indexedDB.open('augur'); q.onsuccess = () => {
+      const tx = q.result.transaction('events', 'readwrite');
+      for (const id of ids) tx.objectStore('events').delete(id);
+      tx.oncomplete = res;
+    }; });
+    await rpc({ kind: 'aggregate.rebuild' });
+    return { restartMs, drift: Math.max(...sites.map((x) => Math.abs(x.p - (again.data.find((y) => y.domain === x.domain)?.p ?? 1)))) };
+  })()`));
   // Seconds pass between the calls, so the numbers may move a little.
-  check('pretrained model ranks in the worker, the same from its snapshot', next.sites > 30 && next.model === 'nextSite:v1' && next.drift < 0.001, JSON.stringify(next));
-  check('ranking takes under 0.5 s, 3 s for the first replay of 60,000 rows', next.rankMs < 500 && next.snapshotMs < 1000 && next.replayMs < 3000, `${next.rankMs} / ${next.snapshotMs} / ${next.replayMs} ms`);
+  check('pretrained model ranks in the worker, the same after the worker was stopped', next.stopped && next.sites > 30 && next.model === 'nextSite:v1' && next.drift < 0.001, JSON.stringify(next));
+  check('ranking takes under 0.5 s, 2 s in a restarted worker, 3 s for the first replay of 60,000 rows', next.rankMs < 500 && next.restartMs < 2000 && next.replayMs < 3000, `${next.rankMs} / ${next.restartMs} / ${next.replayMs} ms`);
 
   // Deleting history, in Chrome itself and in Augur's log.
   const gone = await evaluate(dS, `(async () => {

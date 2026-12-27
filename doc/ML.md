@@ -264,7 +264,7 @@ All three update on the same `observe(history, next, ts, hour)` call. The LR hea
 
 At single-user data scale (~1000–10000 events), a multi-layer transformer would overfit massively and cold-start for weeks. The transformer's key intuition — *attention over similar contexts* — is preserved here via the embedding-smoothed long-term backoff: when the model has never seen `(slack → linear)` directly, it borrows mass from `(slack → jira)` and `(slack → asana)` weighted by skip-gram cosine similarity to `linear`. Same effect (similar contexts get similar predictions), at O(1) updates and zero cold-start.
 
-Trained on one person's log, a transformer did reach hit@3 20.7 %, against 17.9 % for the ensemble. Trained on other people's browsing it reaches 24.9 %, and that is the one that ships (§22).
+Trained on one person's log alone, a transformer reached hit@3 16.0 % on the held-back opens, against 9.1 % for the ensemble. Trained on other people's browsing it reaches 19.8 %, and that is the one that ships (§22).
 
 ### Candidate-pool augmentation
 
@@ -475,7 +475,7 @@ One person produces too little data to learn a ranking from; other people's brow
 - **Falls back** to Head A when the weights do not load or fewer than 5 sites are known.
 - **Suggestions**: a site dismissed in the last 24 h stays away. The model does not learn from clicks or dismissals.
 - **Search**: a history match gets `25·√p` on top of its text, visit and recency score.
-- **Cost** (Chrome, M3): 63–76 ms per ranking, 65–83 ms with the snapshot read, 0.7–1.0 s for a first replay of 60,000 events; 2.9 MB in the package.
+- **Cost** (Chrome, M3): about 0.1 s per ranking, 0.2 s when the worker had been stopped, about 1 s for a first replay of 60,000 events; 2.9 MB in the package.
 
 Measured on 675 opens from one person's 114 days (hit@3; each method sees only the past):
 
@@ -483,13 +483,15 @@ Measured on 675 opens from one person's 114 days (hit@3; each method sees only t
 |---|---|---|---|
 | Frecency | 16.4 % | 9.1 % | 14.4 % |
 | Head A ensemble | 21.3 % | 9.1 % | 17.9 % |
-| Same features, own data only (LightGBM) | 23.2 % | 13.9 % | 20.6 % |
+| Same features, own data only (LightGBM ×5) | 23.2 % | 13.9 % | (20.6 %)¹ |
 | Public data, LightGBM ×5 | 25.6 % | 17.6 % | 23.4 % |
 | **Public data, transformer (ships)** | **26.8 %** | **19.8 %** | **24.9 %** |
 
-Against Head A: 61 opens only the transformer got, 14 only the ensemble got (McNemar p = 4e-8). Half of the opens went to a site never visited before, which no history can rank, so of the reachable ones it gets 50 %. The transformer is not proven better than LightGBM on the same data, and on typed or new-tab opens alone the gain is not significant.
+¹ Tuned on the first part, so only the second counts for it.
 
-Tried and left out: title embeddings (no gain), fine-tuning on the user's own log (24.1 %), sorting pins with it (not significant), a bonus for sites of the same organisation (+0.9 points on the development part, p = 0.125: needs fresh data). The search bonus moved the right site to the top in 50.0 % of typed opens after one letter instead of 47.6 % (n = 82, not significant).
+Against Head A: 61 opens only the transformer got, 14 only the ensemble got (McNemar p = 4e-8). Half of the opens went to a site never visited before, which no history can rank, so of the reachable ones it gets 50 %. The transformer is not proven better than LightGBM on the same data (5 against 1 on the second part, p = 0.22). It ships because it scored higher in every part and needs one 2.9 MB file; the rule written down beforehand would have picked LightGBM. On typed or new-tab opens alone the gain is not significant.
+
+Tried and left out: title embeddings (no gain), fine-tuning on the user's own log (18.7 % on the second part), sorting pins with it (not significant), a bonus for sites of the same organisation (+0.9 points on the development part, p = 0.125: needs fresh data). The search bonus moved the right site to the top in 50.0 % of typed opens after one letter instead of 47.6 % (n = 82, not significant).
 
 ## 23. What's NOT done
 
